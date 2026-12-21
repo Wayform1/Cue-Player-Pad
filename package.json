@@ -28,12 +28,21 @@
       "output": "dist",
       "buildResources": "build"
     },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Wayform1",
+        "repo": "Cue-Player-Pad",
+        "releaseType": "release"
+      }
+    ],
     "files": [
       "main.js",
       "preload.js",
       "project-format.js",
       "remote-server.js",
       "discovery.js",
+      "updater.js",
       "remote/**/*",
       "renderer/**/*",
       "package.json"
@@ -56,6 +65,7 @@
       ]
     },
     "nsis": {
+      "artifactName": "CUE-Player-Pad-Setup-${version}.exe",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
@@ -83,6 +93,7 @@
     }
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "selfsigned": "^5.5.0"
   }
 }

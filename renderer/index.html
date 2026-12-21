@@ -59,6 +59,7 @@
       <div class="toolbar-group toolbar-right">
         <button class="btn btn-primary btn-mini" id="assignButton" type="button" aria-haspopup="dialog" aria-expanded="false">Asignar funciones</button>
         <button class="btn btn-ghost btn-mini" id="remoteButton" type="button" aria-haspopup="dialog">Remoto</button>
+        <button class="btn btn-ghost btn-mini" id="updateButton" type="button" aria-haspopup="dialog" hidden>Actualizaciones</button>
         <button class="btn btn-ghost btn-mini" id="stopLastButton" type="button">Parar última</button>
         <button class="btn btn-ghost btn-mini" id="stopAllButton" type="button">Detener todo</button>
         <button class="btn btn-accent btn-mini" id="resetButton" type="button">Reiniciar LEDs</button>
@@ -242,6 +243,31 @@
     </div>
   </dialog>
 
+  <dialog class="modal modal-update" id="updateDialog">
+    <div class="modal-body">
+      <div>
+        <div class="modal-kicker">ACTUALIZACIONES</div>
+        <h2 class="modal-title">Versión <span id="updateVersion">—</span></h2>
+      </div>
+      <div class="remote-status update-status" id="updateStatus" role="status" aria-live="polite">Comprobando…</div>
+      <progress class="update-progress" id="updateProgress" max="100" value="0" hidden></progress>
+      <p class="dialog-text" id="updateDetail"></p>
+      <div class="update-notes" id="updateNotes" hidden>
+        <span class="update-notes-title">Novedades</span>
+        <p class="update-notes-text" id="updateNotesText"></p>
+      </div>
+      <p class="remote-note">
+        Las actualizaciones se descargan desde GitHub Releases. La sesión y el proyecto abierto no cambian hasta que reinicies la aplicación.
+      </p>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="updateInstall" type="button" hidden>Reiniciar e instalar</button>
+        <button class="btn btn-ghost" id="updateCheck" type="button">Buscar actualizaciones</button>
+        <button class="btn btn-ghost" id="updateReleases" type="button" hidden>Abrir descargas</button>
+        <button class="btn btn-ghost" id="updateClose" type="button">Cerrar</button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog class="modal modal-help" id="helpDialog">
     <div class="modal-body help-body">
       <div class="mapping-head">
@@ -287,6 +313,16 @@
             <li>La página remota muestra los pads en el mismo orden visual que esta ventana: 56–63 arriba y 0–7 abajo.</li>
             <li>Los LEDs del APC remoto se sincronizan por la red con el estado real, con un pequeño retardo.</li>
             <li>No hay contraseña: usa el control remoto solo en una red cerrada o de confianza y permite el acceso a Electron en el firewall de Windows (redes privadas).</li>
+          </ul>
+        </section>
+
+        <section class="help-section">
+          <h3>Actualizaciones</h3>
+          <ul>
+            <li>La app instalada comprueba al arrancar y cada pocas horas si hay una versión nueva en GitHub Releases y la descarga en segundo plano.</li>
+            <li>Pulsa <b>Actualizaciones</b> en la barra superior para ver el estado, buscar una actualización a mano o pulsar <b>Reiniciar e instalar</b> cuando esté lista.</li>
+            <li>También se aplica sola al cerrar la aplicación. La versión <b>portable</b> de Windows no se actualiza automáticamente: descarga la nueva desde GitHub.</li>
+            <li>La versión de desarrollo (<code>npm start</code>) no recibe actualizaciones automáticas.</li>
           </ul>
         </section>
 

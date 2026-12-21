@@ -25,4 +25,13 @@ contextBridge.exposeInMainWorld('desktop', {
     return () => ipcRenderer.removeListener('remote:project-open', listener);
   },
   completeRemoteProject: (payload) => ipcRenderer.send('remote:project-applied', payload),
+  getUpdaterState: () => ipcRenderer.invoke('updater:state'),
+  checkForUpdates: () => ipcRenderer.invoke('updater:check'),
+  installUpdate: () => ipcRenderer.invoke('updater:install'),
+  openReleasesPage: () => ipcRenderer.invoke('updater:open-releases'),
+  onUpdaterState: (callback) => {
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on('updater:state', listener);
+    return () => ipcRenderer.removeListener('updater:state', listener);
+  },
 });

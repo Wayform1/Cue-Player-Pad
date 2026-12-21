@@ -14,6 +14,7 @@ También incluye **control remoto por web**: un teléfono, una tablet u otro ord
 - Menú contextual por pad: cargar/reemplazar, reproducir/detener, silenciar, renombrar, editar volumen, asignar/quitar fader, mover y vaciar.
 - Panel **Asignar funciones** para botones, faders de canal y fader master, oculto por defecto y abierto como cajón lateral.
 - Botón **Asignar funciones** en la barra superior; el panel se cierra con la ✕, con `Esc` o tocando fuera.
+- **Actualizaciones automáticas** en la app instalada de Windows y en el AppImage de Linux: comprueba GitHub Releases al arrancar, descarga en segundo plano y permite reiniciar e instalar desde la propia aplicación.
 - **Control remoto** desde el navegador de un teléfono, tablet u otro PC de la misma red: 64 pads, master, mute, detener todo y reiniciar LEDs, sin instalar nada ni introducir códigos.
 - **Descubrir equipos en la red**: botón en el diálogo **Remoto** que busca otras instancias de CUE PLAYER PAD abiertas en la misma red local y muestra sus direcciones HTTP/HTTPS listas para copiar.
 - **Carga remota de proyectos `.cuepad`**: el archivo se sube desde el navegador y se abre en el equipo anfitrión, sin monitor ni teclado en ese equipo.
@@ -84,6 +85,45 @@ Para cambiar el puerto:
 npm run preview -- 5174
 ```
 
+## Actualizaciones automáticas
+
+La aplicación instalada se actualiza desde **GitHub Releases** (`Wayform1/Cue-Player-Pad`) con `electron-updater`:
+
+- Al arrancar, unos segundos después, y cada **4 horas** comprueba si hay una versión nueva publicada.
+- Si existe, la descarga en segundo plano sin interrumpir la sesión. La barra superior muestra el progreso en el botón **Actualizaciones**.
+- Cuando termina, el botón pasa a **Reiniciar para actualizar** y aparece un aviso en la barra de estado. Al pulsarlo se cierra la aplicación, se instala la versión nueva y se vuelve a abrir. Si no se pulsa, la actualización se instala sola al cerrar la aplicación.
+- El botón **Actualizaciones** abre el estado, la versión actual, las notas de la versión si están disponibles, el botón **Buscar actualizaciones** para comprobarlo a mano y **Abrir descargas** si la instalación no admite actualización automática.
+
+Funciona en:
+
+- El **instalador de Windows** (`CUE-Player-Pad-Setup-X.Y.Z.exe`, instalación normal con NSIS).
+- El **AppImage de Linux** (`CUE-Player-Pad-X.Y.Z-x86_64.AppImage`).
+
+No se actualizan solos:
+
+- La versión **portable de Windows** (`CUE-Player-Pad-X.Y.Z-portable.exe`). Descarga la versión nueva desde GitHub Releases y sustitúyela a mano.
+- La ejecución en desarrollo con `npm start` ni la vista previa del navegador.
+
+Las actualizaciones no están firmadas digitalmente, igual que los instaladores; Windows puede mostrar un aviso de SmartScreen la primera vez que se ejecuta un instalador descargado. La sesión y el proyecto abierto no se modifican: el reinicio solo cambia los archivos de la aplicación.
+
+### Publicar una versión nueva
+
+El flujo `.github/workflows/build.yml` compila Windows y Linux y publica la Release automáticamente al subir una etiqueta de versión:
+
+1. Sube el número de versión en `package.json` (y ejecuta `npm install` para actualizar `package-lock.json`).
+2. Haz commit de los cambios.
+3. Crea y sube la etiqueta con el mismo número precedido de `v`, por ejemplo:
+
+   ```powershell
+   git tag v2.5.0
+   git push origin v2.5.0
+   ```
+
+4. En **Actions** se ejecutan **Build distributables** para Windows y Linux y, al terminar, el trabajo **Publicar release** crea la Release `v2.5.0` y sube los instaladores, los `.blockmap` y los archivos `latest.yml` / `latest-linux.yml`.
+5. Comprueba en **Releases** que la versión está publicada (no en borrador) y que incluye `latest.yml` y `latest-linux.yml`. Las versiones ya instaladas la detectarán en la siguiente comprobación.
+
+También puedes lanzar **Build distributables** a mano desde **Actions → Run workflow**: en ese caso solo se generan los artefactos de la ejecución, sin publicar ninguna Release. El flujo usa el token interno de GitHub Actions, así que no hace falta configurar ningún secreto.
+
 ## Crear ejecutables para otros ordenadores
 
 La aplicación se puede empaquetar para abrirla con doble clic y copiarla a otro equipo. Los ejecutables se generan en la carpeta `dist/`.
@@ -96,14 +136,14 @@ La aplicación se puede empaquetar para abrirla con doble clic y copiarla a otro
 
 Se generan dos archivos:
 
-- **`CUE PLAYER PAD Setup 2.4.0.exe`** — instalador normal, con accesos directos en el escritorio y el menú Inicio.
-- **`CUE-Player-Pad-2.4.0-portable.exe`** — un único archivo que no necesita instalación. Cópialo a otro ordenador Windows y ábrelo con doble clic.
+- **`CUE-Player-Pad-Setup-2.4.0.exe`** — instalador normal, con accesos directos en el escritorio y el menú Inicio, y actualizaciones automáticas.
+- **`CUE-Player-Pad-2.4.0-portable.exe`** — un único archivo que no necesita instalación. Cópialo a otro ordenador Windows y ábrelo con doble clic. No se actualiza solo.
 
 El ejecutable portable guarda la copia de recuperación de la sesión en `%APPDATA%\CUE PLAYER PAD\pads.json`, así que no es portable al 100 %: los archivos de audio y la configuración no viajan dentro del `.exe`. Para llevar una sesión completa a otro equipo, usa **Guardar proyecto…** y el archivo `.cuepad`.
 
 ### Linux (AppImage)
 
-El AppImage es un único archivo ejecutable que ya incluye Electron y todas las dependencias de la aplicación. No se instala nada en el sistema.
+El AppImage es un único archivo ejecutable que ya incluye Electron y todas las dependencias de la aplicación. No se instala nada en el sistema y se actualiza solo cuando se abre desde el propio AppImage.
 
 Para usarlo:
 
@@ -178,7 +218,7 @@ El proyecto incluye `.github/workflows/build.yml`. Si subes el proyecto a GitHub
 3. Pulsa **Run workflow**.
 4. Al terminar, descarga los artefactos de Windows y Linux desde la misma ejecución.
 
-El flujo también se ejecuta al publicar una etiqueta de versión, por ejemplo `v2.4.0`.
+El flujo también se ejecuta al publicar una etiqueta de versión, por ejemplo `v2.4.0`, y en ese caso además crea la GitHub Release con los instaladores y los metadatos `latest*.yml` que usan las actualizaciones automáticas. Consulta **Publicar una versión nueva** más arriba.
 
 ### Aviso de SmartScreen
 
@@ -204,6 +244,7 @@ Los ejecutables no están firmados digitalmente. Windows puede mostrar «Windows
 | **Guardar proyecto…** | Crea un `.cuepad` autocontenido con la sesión y una copia de los audios. |
 | **Asignar funciones** | Abre o cierra el cajón lateral con los selectores de botones y faders. |
 | **Remoto** | Muestra las direcciones de acceso desde otros dispositivos de la red. |
+| **Actualizaciones** | Muestra el estado de las actualizaciones automáticas, permite buscar una versión nueva o reiniciar para instalarla. |
 | **Ayuda** | Abre el manual básico. |
 | Botón **Reiniciar LEDs y estados** | Detiene todo y deja las pistas cargadas en amarillo. |
 | Clic en un fader de canal | Asigna el volumen de la pista asociada a ese CC. |

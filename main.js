@@ -1,12 +1,13 @@
 'use strict';
 
-const { app, BrowserWindow, dialog, ipcMain, Menu, protocol } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, protocol, shell } = require('electron');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const { RemoteServer } = require('./remote-server');
 const { DiscoveryService } = require('./discovery');
+const { UpdaterService, RELEASES_URL } = require('./updater');
 const { readProjectFile, writeProjectFile } = require('./project-format');
 
 const APP_SCHEME = 'apcsampler';
@@ -36,6 +37,7 @@ let mainWindow = null;
 let configPath = null;
 let remoteServer = null;
 let discovery = null;
+let updater = null;
 const pendingRemoteProjects = new Map();
 
 function getConfigPath() {
@@ -449,6 +451,40 @@ function registerIpc() {
       return { ok: false, error: errorMessage(error) };
     }
   });
+
+  ipcMain.handle('updater:state', () => updater?.getState() ?? {
+    enabled: false,
+    reason: 'dev',
+    status: 'disabled',
+    currentVersion: app.getVersion(),
+    releasesUrl: RELEASES_URL,
+    progress: null,
+    error: null,
+  });
+
+  ipcMain.handle('updater:check', async () => {
+    if (!updater) {
+      return {
+        enabled: false,
+        reason: 'dev',
+        status: 'disabled',
+        currentVersion: app.getVersion(),
+        releasesUrl: RELEASES_URL,
+        progress: null,
+        error: null,
+      };
+    }
+    return updater.checkForUpdates();
+  });
+
+  ipcMain.handle('updater:install', () => (
+    updater?.quitAndInstall() ?? { ok: false, error: 'El actualizador no está iniciado' }
+  ));
+
+  ipcMain.handle('updater:open-releases', async () => {
+    await shell.openExternal(RELEASES_URL);
+    return true;
+  });
 }
 
 function configurePermissions(ses) {
@@ -608,12 +644,27 @@ if (!gotSingleInstanceLock) {
       console.warn(`Descubrimiento en la red no disponible: ${discovery.error}`);
     }
 
+    updater = new UpdaterService({
+      app,
+      onState: (state) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('updater:state', state);
+        }
+      },
+    });
+    if (updater.getState().error) {
+      console.warn(`Actualizaciones automáticas no disponibles: ${updater.getState().error}`);
+    }
+    updater.start();
+
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
   });
 
   app.on('before-quit', () => {
+    updater?.stop();
+    updater = null;
     discovery?.stop();
     discovery = null;
     remoteServer?.stop();

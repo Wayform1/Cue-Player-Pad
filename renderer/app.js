@@ -99,6 +99,18 @@ const ui = {
   remoteDiscoverStatus: $('remoteDiscoverStatus'),
   remoteDiscovered: $('remoteDiscovered'),
   remoteClose: $('remoteClose'),
+  updateButton: $('updateButton'),
+  updateDialog: $('updateDialog'),
+  updateVersion: $('updateVersion'),
+  updateStatus: $('updateStatus'),
+  updateProgress: $('updateProgress'),
+  updateDetail: $('updateDetail'),
+  updateNotes: $('updateNotes'),
+  updateNotesText: $('updateNotesText'),
+  updateInstall: $('updateInstall'),
+  updateCheck: $('updateCheck'),
+  updateReleases: $('updateReleases'),
+  updateClose: $('updateClose'),
   helpButton: $('helpButton'),
   helpDialog: $('helpDialog'),
   helpClose: $('helpClose'),
@@ -2665,6 +2677,311 @@ function setupRemote() {
   }
 }
 
+/* ---------- Actualizaciones automáticas ---------- */
+
+let updaterState = null;
+let updaterUnsubscribe = null;
+let updaterBusy = false;
+let updaterNotifiedVersion = null;
+
+function updaterErrorText(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function describeUpdaterError(raw) {
+  const text = updaterErrorText(raw ?? '').trim();
+  if (!text) return 'error desconocido';
+  if (/No published versions on GitHub/i.test(text)) {
+    return 'Todavía no hay versiones publicadas en GitHub Releases';
+  }
+  if (/ERR_UPDATER_CHANNEL_FILE_NOT_FOUND|Cannot find channel|latest[^\s]*\.ya?ml/i.test(text)) {
+    return 'La última Release no incluye el archivo de actualizaciones';
+  }
+  if (/ERR_UPDATER_INVALID_SIGNATURE|is not signed by the application owner/i.test(text)) {
+    return 'El instalador descargado no tiene una firma válida';
+  }
+  if (/sha512|checksum|integrity/i.test(text)) {
+    return 'El archivo descargado está dañado o incompleto';
+  }
+  if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ERR_CONNECTION|net::/i.test(text)) {
+    return 'No hay conexión con GitHub';
+  }
+  if (/404/.test(text)) return 'No se encontró la actualización publicada';
+  return text;
+}
+
+function updaterErrorHint(raw) {
+  const text = updaterErrorText(raw ?? '');
+  if (/No published versions on GitHub/i.test(text)) {
+    return 'Aún no hay ninguna versión publicada en GitHub Releases.';
+  }
+  if (/ERR_UPDATER_CHANNEL_FILE_NOT_FOUND|Cannot find channel|latest[^\s]*\.ya?ml/i.test(text)) {
+    return 'Comprueba que la Release incluye latest.yml y latest-linux.yml.';
+  }
+  if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ERR_CONNECTION|net::/i.test(text)) {
+    return 'Comprueba la conexión a Internet y vuelve a intentarlo.';
+  }
+  return 'Vuelve a intentarlo con «Buscar actualizaciones».';
+}
+
+function formatUpdateBytes(bytes) {
+  const value = Number(bytes);
+  if (!Number.isFinite(value) || value <= 0) return '';
+  const mb = value / (1024 * 1024);
+  return mb >= 10 ? `${Math.round(mb)} MB` : `${mb.toFixed(1).replace('.', ',')} MB`;
+}
+
+function updaterCheckedText(iso) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return `Última comprobación: ${date.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}.`;
+}
+
+function renderUpdateDialog(state) {
+  const status = state.status || 'idle';
+  const version = state.currentVersion || '—';
+  const available = state.availableVersion || '';
+
+  ui.updateVersion.textContent = version;
+  ui.updateStatus.className = 'remote-status update-status';
+  ui.updateProgress.hidden = true;
+  ui.updateInstall.hidden = true;
+  ui.updateInstall.disabled = false;
+  ui.updateCheck.hidden = false;
+  ui.updateCheck.disabled = updaterBusy
+    || status === 'checking'
+    || status === 'available'
+    || status === 'downloading';
+  ui.updateReleases.hidden = true;
+  ui.updateNotes.hidden = true;
+  ui.updateNotesText.textContent = '';
+  ui.updateDetail.textContent = updaterCheckedText(state.lastCheckedAt);
+
+  if (status === 'disabled') {
+    ui.updateCheck.hidden = true;
+    if (state.reason === 'dev') {
+      ui.updateStatus.textContent = 'Las actualizaciones automáticas solo están activas en la aplicación instalada.';
+      ui.updateDetail.textContent = 'En desarrollo no se comprueban versiones nuevas.';
+    } else if (state.reason === 'portable') {
+      ui.updateStatus.textContent = 'Esta copia portable no puede actualizarse automáticamente.';
+      ui.updateDetail.textContent = 'Descarga la nueva versión desde GitHub Releases y sustitúyela a mano.';
+      ui.updateReleases.hidden = false;
+    } else if (state.reason === 'unsupported') {
+      ui.updateStatus.textContent = 'Esta instalación no admite actualizaciones automáticas.';
+      ui.updateDetail.textContent = 'Descarga la nueva versión desde GitHub Releases.';
+      ui.updateReleases.hidden = false;
+    } else {
+      ui.updateStatus.textContent = 'Sistema de actualizaciones no disponible.';
+      if (state.error) ui.updateDetail.textContent = describeUpdaterError(state.error);
+      ui.updateReleases.hidden = false;
+    }
+    return;
+  }
+
+  const notes = typeof state.releaseNotes === 'string' ? state.releaseNotes.trim() : '';
+  if (notes && ['available', 'downloading', 'downloaded', 'not-available'].includes(status)) {
+    ui.updateNotes.hidden = false;
+    ui.updateNotesText.textContent = notes;
+  }
+
+  if (status === 'checking') {
+    ui.updateStatus.textContent = 'Buscando actualizaciones…';
+    ui.updateDetail.textContent = 'Comprobando la última versión publicada en GitHub Releases.';
+    return;
+  }
+
+  if (status === 'available') {
+    ui.updateStatus.textContent = available
+      ? `Nueva versión ${available} disponible. Preparando la descarga…`
+      : 'Nueva versión disponible. Preparando la descarga…';
+    return;
+  }
+
+  if (status === 'downloading') {
+    const percent = Math.min(100, Math.max(0, Number(state.progress?.percent) || 0));
+    ui.updateStatus.classList.add('is-on');
+    ui.updateStatus.textContent = available
+      ? `Descargando la versión ${available}… ${percent} %`
+      : `Descargando la actualización… ${percent} %`;
+    ui.updateProgress.hidden = false;
+    ui.updateProgress.value = percent;
+    const transferred = formatUpdateBytes(state.progress?.transferred);
+    const total = formatUpdateBytes(state.progress?.total);
+    ui.updateDetail.textContent = transferred && total
+      ? `${transferred} de ${total}. Puedes seguir usando la aplicación.`
+      : 'Puedes seguir usando la aplicación mientras se descarga.';
+    return;
+  }
+
+  if (status === 'downloaded') {
+    ui.updateStatus.classList.add('is-on');
+    ui.updateStatus.textContent = available
+      ? `Versión ${available} lista para instalar.`
+      : 'Actualización lista para instalar.';
+    ui.updateInstall.hidden = false;
+    ui.updateCheck.hidden = true;
+    ui.updateDetail.textContent = 'Pulsa «Reiniciar e instalar» para aplicar la nueva versión. También se instalará sola al cerrar la aplicación.';
+    return;
+  }
+
+  if (status === 'not-available') {
+    ui.updateStatus.classList.add('is-on');
+    ui.updateStatus.textContent = `Ya tienes la última versión (${version}).`;
+    return;
+  }
+
+  if (status === 'error') {
+    ui.updateStatus.classList.add('is-error');
+    ui.updateStatus.textContent = `No se pudo actualizar: ${describeUpdaterError(state.error)}`;
+    const checked = updaterCheckedText(state.lastCheckedAt);
+    const hint = updaterErrorHint(state.error);
+    ui.updateDetail.textContent = checked ? `${checked} ${hint}` : hint;
+    return;
+  }
+
+  ui.updateStatus.textContent = 'Listo para comprobar si hay una versión nueva.';
+  ui.updateDetail.textContent = 'Pulsa «Buscar actualizaciones» para comprobarlo ahora.';
+}
+
+function renderUpdaterState(state) {
+  if (!state || typeof state !== 'object') return;
+  updaterState = state;
+  const status = state.status || 'idle';
+  const available = state.availableVersion || '';
+
+  if (ui.updateButton) {
+    ui.updateButton.classList.toggle('is-update-ready', status === 'downloaded');
+    ui.updateButton.classList.toggle(
+      'is-update-available',
+      status === 'available' || status === 'downloading' || status === 'checking',
+    );
+    if (status === 'downloaded') {
+      ui.updateButton.textContent = 'Reiniciar para actualizar';
+      ui.updateButton.title = `Versión ${available || 'nueva'} descargada: pulsa para reiniciar e instalar`;
+    } else if (status === 'downloading') {
+      const percent = Math.min(100, Math.max(0, Number(state.progress?.percent) || 0));
+      ui.updateButton.textContent = `Actualizando… ${percent} %`;
+      ui.updateButton.title = `Descargando la versión ${available || 'nueva'}`;
+    } else if (status === 'available') {
+      ui.updateButton.textContent = 'Actualización disponible';
+      ui.updateButton.title = `Nueva versión ${available || ''} disponible`;
+    } else if (status === 'checking') {
+      ui.updateButton.textContent = 'Buscando…';
+      ui.updateButton.title = 'Buscando actualizaciones';
+    } else {
+      ui.updateButton.textContent = 'Actualizaciones';
+      ui.updateButton.title = 'Actualizaciones automáticas';
+    }
+  }
+
+  if (status === 'downloaded' && available && updaterNotifiedVersion !== available) {
+    updaterNotifiedVersion = available;
+    setStatus(`Actualización ${available} descargada · pulsa «Reiniciar para actualizar»`, 'info', 15000);
+  }
+
+  if (ui.updateDialog?.open) renderUpdateDialog(state);
+}
+
+async function openUpdateDialog() {
+  if (!ui.updateDialog || ui.updateDialog.open) return;
+  ui.updateDialog.showModal();
+  if (updaterState) renderUpdateDialog(updaterState);
+  try {
+    const state = await window.desktop?.getUpdaterState?.();
+    if (state) renderUpdaterState(state);
+  } catch (error) {
+    renderUpdaterState({
+      ...(updaterState || {}),
+      status: 'error',
+      error: updaterErrorText(error),
+    });
+  }
+}
+
+async function checkUpdatesFromUi() {
+  if (updaterBusy) return;
+  updaterBusy = true;
+  ui.updateCheck.disabled = true;
+  try {
+    const state = await window.desktop?.checkForUpdates?.();
+    if (state && typeof state === 'object') renderUpdaterState(state);
+  } catch (error) {
+    renderUpdaterState({
+      ...(updaterState || { enabled: true }),
+      status: 'error',
+      error: updaterErrorText(error),
+    });
+  } finally {
+    updaterBusy = false;
+    if (updaterState) renderUpdaterState(updaterState);
+  }
+}
+
+async function installUpdateFromUi() {
+  if (updaterBusy) return;
+  updaterBusy = true;
+  ui.updateInstall.disabled = true;
+  let started = false;
+  try {
+    const result = await window.desktop?.installUpdate?.();
+    if (result?.ok) {
+      started = true;
+      ui.updateStatus.className = 'remote-status update-status is-on';
+      ui.updateStatus.textContent = 'Reiniciando para instalar la actualización…';
+      ui.updateDetail.textContent = 'La aplicación se cerrará y volverá a abrirse con la nueva versión.';
+      return;
+    }
+    ui.updateStatus.className = 'remote-status update-status is-error';
+    ui.updateStatus.textContent = `No se pudo instalar la actualización: ${result?.error || 'error desconocido'}`;
+  } catch (error) {
+    ui.updateStatus.className = 'remote-status update-status is-error';
+    ui.updateStatus.textContent = `No se pudo instalar la actualización: ${updaterErrorText(error)}`;
+  } finally {
+    if (!started) {
+      updaterBusy = false;
+      ui.updateInstall.disabled = false;
+    }
+  }
+}
+
+async function openReleasesPageFromUi() {
+  try {
+    await window.desktop?.openReleasesPage?.();
+  } catch (error) {
+    setStatus(`No se pudo abrir la página de descargas: ${updaterErrorText(error)}`, 'error', 7000);
+  }
+}
+
+function setupUpdater() {
+  if (typeof window.desktop?.getUpdaterState !== 'function') return;
+
+  ui.updateButton.hidden = false;
+  ui.updateButton.addEventListener('click', () => { void openUpdateDialog(); });
+  ui.updateClose.addEventListener('click', () => ui.updateDialog.close());
+  ui.updateCheck.addEventListener('click', () => { void checkUpdatesFromUi(); });
+  ui.updateInstall.addEventListener('click', () => { void installUpdateFromUi(); });
+  ui.updateReleases.addEventListener('click', () => { void openReleasesPageFromUi(); });
+
+  try {
+    const off = window.desktop.onUpdaterState?.((state) => renderUpdaterState(state));
+    if (typeof off === 'function') updaterUnsubscribe = off;
+  } catch {
+    updaterUnsubscribe = null;
+  }
+
+  try {
+    const initial = window.desktop.getUpdaterState?.();
+    if (initial && typeof initial.then === 'function') {
+      initial.then((state) => renderUpdaterState(state)).catch(() => {});
+    } else if (initial) {
+      renderUpdaterState(initial);
+    }
+  } catch {
+    // El puente puede no estar disponible en vista previa.
+  }
+}
+
 /* ---------- Arranque ---------- */
 
 function setupKeyboard() {
@@ -2675,6 +2992,7 @@ function setupKeyboard() {
       || ui.editDialog.open
       || ui.newProjectDialog.open
       || ui.remoteDialog.open
+      || ui.updateDialog.open
       || ui.helpDialog.open
     ) return;
     if (contextMenu?.isOpen) return;
@@ -2702,6 +3020,7 @@ async function boot() {
   setupAssignmentPanel();
   setupProjectActions();
   setupRemote();
+  setupUpdater();
   updateMasterAssignment();
   updateAssignUi();
   setupKeyboard();
@@ -2840,6 +3159,7 @@ window.addEventListener('beforeunload', () => {
   try {
     remoteUnsubscribe?.();
     remoteProjectUnsubscribe?.();
+    updaterUnsubscribe?.();
   } catch {
     // El canal ya puede estar cerrado.
   }
