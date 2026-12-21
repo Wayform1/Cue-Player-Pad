@@ -15,6 +15,7 @@ También incluye **control remoto por web**: un teléfono, una tablet u otro ord
 - Panel **Asignar funciones** para botones, faders de canal y fader master, oculto por defecto y abierto como cajón lateral.
 - Botón **Asignar funciones** en la barra superior; el panel se cierra con la ✕, con `Esc` o tocando fuera.
 - **Control remoto** desde el navegador de un teléfono, tablet u otro PC de la misma red: 64 pads, master, mute, detener todo y reiniciar LEDs, sin instalar nada ni introducir códigos.
+- **Descubrir equipos en la red**: botón en el diálogo **Remoto** que busca otras instancias de CUE PLAYER PAD abiertas en la misma red local y muestra sus direcciones HTTP/HTTPS listas para copiar.
 - **Carga remota de proyectos `.cuepad`**: el archivo se sube desde el navegador y se abre en el equipo anfitrión, sin monitor ni teclado en ese equipo.
 - **APC mini en el anfitrión o en el equipo remoto**: la página HTTPS permite conectar un APC al PC remoto y enviar pads, botones y faders por la red, con LEDs sincronizados.
 - Página remota adaptable, pensada para pantallas táctiles, con el estado actualizado en tiempo real y los pads en el mismo orden visual que la ventana principal (fila superior 56–63).
@@ -300,6 +301,18 @@ https://192.168.1.18:8788/
 - No hay clave de acceso: cualquier dispositivo de la red que abra la dirección puede controlar la reproducción. Está pensado para una **red cerrada o de confianza** (la Wi-Fi del local, una LAN aislada, etc.).
 - Los dos dispositivos deben estar en la misma red (misma Wi-Fi o LAN). No se necesita instalar nada en el teléfono ni en la tablet.
 
+### Descubrir otros equipos en la red
+
+El diálogo **Remoto** incluye el bloque **Equipos en la red** con el botón **Descubrir**:
+
+1. Pulsa **Remoto** en la barra superior.
+2. Pulsa **Descubrir**.
+3. En unos segundos aparece cada equipo de la red local que tenga CUE PLAYER PAD abierto, con su nombre, IP, versión y las direcciones HTTP/HTTPS listas para copiar.
+
+- La búsqueda usa un anuncio UDP en el puerto **8790**: cada instancia responde con sus puertos HTTP/HTTPS reales, aunque no sean los predeterminados.
+- Solo detecta equipos con CUE PLAYER PAD abierto; no lista otros dispositivos de la red.
+- Si no aparece nada, comprueba que ambos equipos están en la misma red, que la aplicación está abierta en el otro equipo y que el firewall permite a Electron en redes privadas (UDP 8790). La página remota del navegador no incluye esta búsqueda.
+
 ### APC mini en el anfitrión o en el equipo remoto
 
 - **APC en el anfitrión (opción de siempre):** abre la dirección HTTP. El navegador solo envía órdenes; el controlador sigue conectado al equipo que reproduce el audio.
@@ -471,6 +484,7 @@ main.js                     Proceso principal de Electron, IPC, configuración y
 preload.js                  Puente seguro entre el renderer y Electron
 project-format.js           Contenedor .cuepad: cabecera, audios, hash y extracción
 remote-server.js            Servidor HTTP y HTTPS con SSE, certificado propio y validación de órdenes
+discovery.js                Descubrimiento UDP de otras instancias de CUE PLAYER PAD en la red
 remote/
   index.html                Página de control remoto
   remote.css                Estilos adaptados a teléfono, tablet y escritorio
@@ -495,6 +509,8 @@ tools/
   preview-server.js         Servidor estático para la vista previa
   build-appimage.js         Generación del AppImage en Linux o con Docker
   test-project-format.js    Prueba del contenedor .cuepad sin abrir Electron
+  test-remote-server.js     Prueba del servidor HTTP/HTTPS remoto
+  test-discovery.js         Prueba del descubrimiento UDP entre dos instancias
 .github/workflows/
   build.yml                 Compilación automática para Windows y Linux
 ```

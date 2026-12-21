@@ -33,6 +33,7 @@
       "preload.js",
       "project-format.js",
       "remote-server.js",
+      "discovery.js",
       "remote/**/*",
       "renderer/**/*",
       "package.json"

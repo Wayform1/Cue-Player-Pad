@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('desktop', {
   openProject: (options) => ipcRenderer.invoke('project:open', options),
   publishRemoteState: (state) => ipcRenderer.send('remote:publish', state),
   getRemoteInfo: () => ipcRenderer.invoke('remote:info'),
+  discoverRemoteHosts: () => ipcRenderer.invoke('remote:discover'),
   onRemoteCommand: (callback) => {
     const listener = (_event, command) => callback(command);
     ipcRenderer.on('remote:command', listener);

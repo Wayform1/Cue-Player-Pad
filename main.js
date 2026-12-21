@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const { RemoteServer } = require('./remote-server');
+const { DiscoveryService } = require('./discovery');
 const { readProjectFile, writeProjectFile } = require('./project-format');
 
 const APP_SCHEME = 'apcsampler';
@@ -34,6 +35,7 @@ protocol.registerSchemesAsPrivileged([
 let mainWindow = null;
 let configPath = null;
 let remoteServer = null;
+let discovery = null;
 const pendingRemoteProjects = new Map();
 
 function getConfigPath() {
@@ -435,6 +437,18 @@ function registerIpc() {
   ipcMain.handle('remote:info', () => (
     remoteServer?.info() ?? { enabled: false, error: 'Servidor no iniciado' }
   ));
+
+  ipcMain.handle('remote:discover', async () => {
+    if (!remoteServer || !discovery) {
+      return { ok: false, error: 'El control remoto no está activo' };
+    }
+    try {
+      const hosts = await discovery.discover();
+      return { ok: true, hosts };
+    } catch (error) {
+      return { ok: false, error: errorMessage(error) };
+    }
+  });
 }
 
 function configurePermissions(ses) {
@@ -585,12 +599,23 @@ if (!gotSingleInstanceLock) {
       console.error('No se pudo iniciar el control remoto:', error);
     }
 
+    discovery = new DiscoveryService({
+      getInfo: () => (remoteServer ? remoteServer.info() : null),
+      appVersion: app.getVersion(),
+    });
+    await discovery.start();
+    if (discovery.error) {
+      console.warn(`Descubrimiento en la red no disponible: ${discovery.error}`);
+    }
+
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
   });
 
   app.on('before-quit', () => {
+    discovery?.stop();
+    discovery = null;
     remoteServer?.stop();
     remoteServer = null;
   });

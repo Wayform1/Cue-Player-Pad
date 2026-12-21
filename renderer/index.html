@@ -220,6 +220,19 @@
       </p>
       <div class="remote-status" id="remoteStatus">Comprobando el servidor…</div>
       <div class="remote-list" id="remoteList"></div>
+      <section class="remote-discover" id="remoteDiscoverCard" hidden aria-label="Equipos en la red">
+        <div class="remote-discover-head">
+          <div>
+            <p class="remote-group-title">EQUIPOS EN LA RED</p>
+            <p class="remote-group-note">
+              Busca otros equipos con CUE PLAYER PAD abierto en la misma red local y copia su dirección de acceso remoto.
+            </p>
+          </div>
+          <button class="btn btn-ghost btn-mini" id="remoteDiscover" type="button">Descubrir</button>
+        </div>
+        <p class="remote-discover-status" id="remoteDiscoverStatus" aria-live="polite" hidden></p>
+        <div class="remote-discovered" id="remoteDiscovered"></div>
+      </section>
       <p class="remote-note">
         Si Windows pregunta por el firewall, permite el acceso en redes privadas. El control remoto no pide contraseña: úsalo solo en una red de confianza.
       </p>
@@ -266,6 +279,7 @@
           <h3>Control remoto</h3>
           <ul>
             <li>Pulsa <b>Remoto</b> para ver las direcciones de acceso desde un teléfono, tablet u otro PC de la misma red.</li>
+            <li>En el diálogo <b>Remoto</b>, pulsa <b>Descubrir</b> para buscar otros equipos de la red que tengan CUE PLAYER PAD abierto y copiar sus direcciones HTTP/HTTPS.</li>
             <li>Abre una dirección en el navegador: verás los 64 pads, el master, los botones de detener todo y reiniciar, y la tarjeta para cargar un proyecto <code>.cuepad</code>.</li>
             <li>El audio siempre suena en este equipo; el navegador solo envía órdenes y, cuando lo pides, sube el archivo del proyecto.</li>
             <li>La carga remota permite trabajar sin monitor ni teclado en el equipo anfitrión: elige o arrastra el <code>.cuepad</code>, pulsa <b>Cargar en el servidor</b> y confirma el reemplazo de la sesión.</li>

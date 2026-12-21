@@ -94,6 +94,10 @@ const ui = {
   remoteDialog: $('remoteDialog'),
   remoteStatus: $('remoteStatus'),
   remoteList: $('remoteList'),
+  remoteDiscoverCard: $('remoteDiscoverCard'),
+  remoteDiscover: $('remoteDiscover'),
+  remoteDiscoverStatus: $('remoteDiscoverStatus'),
+  remoteDiscovered: $('remoteDiscovered'),
   remoteClose: $('remoteClose'),
   helpButton: $('helpButton'),
   helpDialog: $('helpDialog'),
@@ -2566,9 +2570,83 @@ async function openRemoteDialog() {
   }
 }
 
+function renderDiscoveredHost(host) {
+  const card = document.createElement('section');
+  card.className = 'remote-group remote-found';
+
+  const heading = document.createElement('p');
+  heading.className = 'remote-found-name';
+  heading.textContent = host.host || host.address;
+  heading.title = host.host || host.address;
+
+  const meta = document.createElement('p');
+  meta.className = 'remote-group-note';
+  const details = [`IP ${host.address}`];
+  if (host.version) details.push(`versión ${host.version}`);
+  meta.textContent = details.join(' · ');
+
+  card.append(heading, meta);
+
+  if (host.httpUrl) card.append(remoteRow('Control táctil · HTTP', host.httpUrl));
+  if (host.httpsUrl) card.append(remoteRow('APC en este equipo · HTTPS', host.httpsUrl));
+
+  return card;
+}
+
+let remoteDiscovering = false;
+
+async function discoverRemoteHosts() {
+  if (remoteDiscovering) return;
+
+  remoteDiscovering = true;
+  ui.remoteDiscover.disabled = true;
+  ui.remoteDiscover.textContent = 'Buscando…';
+  ui.remoteDiscoverStatus.hidden = false;
+  ui.remoteDiscoverStatus.className = 'remote-discover-status';
+  ui.remoteDiscoverStatus.textContent = 'Buscando otros equipos en la red local…';
+  ui.remoteDiscovered.replaceChildren();
+
+  let result = null;
+  try {
+    result = await window.desktop?.discoverRemoteHosts?.();
+  } catch (error) {
+    result = { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+
+  remoteDiscovering = false;
+  ui.remoteDiscover.disabled = false;
+  ui.remoteDiscover.textContent = 'Descubrir';
+
+  if (!result || !result.ok) {
+    ui.remoteDiscoverStatus.classList.add('is-error');
+    ui.remoteDiscoverStatus.textContent = `No se pudo buscar en la red: ${result?.error || 'función no disponible'}`;
+    return;
+  }
+
+  const hosts = Array.isArray(result.hosts) ? result.hosts : [];
+  if (hosts.length === 0) {
+    ui.remoteDiscoverStatus.textContent = 'No se encontraron otros equipos con CUE PLAYER PAD en la red. Comprueba que estén en la misma red, con la app abierta y con el firewall permitiendo la conexión.';
+    return;
+  }
+
+  ui.remoteDiscoverStatus.classList.add('is-on');
+  ui.remoteDiscoverStatus.textContent = hosts.length === 1
+    ? '1 equipo encontrado en la red.'
+    : `${hosts.length} equipos encontrados en la red.`;
+
+  for (const host of hosts) {
+    ui.remoteDiscovered.append(renderDiscoveredHost(host));
+  }
+}
+
 function setupRemote() {
   ui.remoteButton.addEventListener('click', () => { void openRemoteDialog(); });
   ui.remoteClose.addEventListener('click', () => ui.remoteDialog.close());
+
+  if (typeof window.desktop?.discoverRemoteHosts === 'function') {
+    ui.remoteDiscoverCard.hidden = false;
+    ui.remoteDiscover.addEventListener('click', () => { void discoverRemoteHosts(); });
+  }
 
   try {
     const off = window.desktop?.onRemoteCommand?.(applyRemoteCommand);
