@@ -75,6 +75,6 @@ jobs:
           fi
           printf 'Publicando %s archivos:\n' "${#files[@]}"
           printf '  %s\n' "${files[@]}"
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" --generate-notes --title "CUE PLAYER PAD ${GITHUB_REF_NAME#v}"
-          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes --title "CUE PLAYER PAD ${GITHUB_REF_NAME#v}"
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
