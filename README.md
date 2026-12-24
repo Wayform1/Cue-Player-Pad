@@ -2,6 +2,10 @@
 
 Reproductor de cues de 64 pads para **Node.js + Electron**, a partir del sampler original en Python/Tkinter.
 
+![Interfaz principal de CUE PLAYER PAD: pads cargados, pistas sonando en verde y una pista preseleccionada en amarillo](docs/capturas/interfaz-principal.png)
+
+*Interfaz principal con pistas de ejemplo: tres pads sonando en verde, el pad 4 preseleccionado en amarillo y los faders de canal desactivados.*
+
 La interfaz ocupa toda la ventana: cuadrícula 8×8 de pads, columna de escenas a la derecha, botones de pista sobre los faders, Shift junto al fader master y ocho faders de canal. El master es un riel vertical a la izquierda y es el único fader activo de inicio; los ocho faders de canal permanecen desactivados hasta que se les asigna una pista. El panel **Asignar funciones** está oculto por defecto y se abre como cajón lateral para elegir qué hace cada botón y cada fader, de modo que los pads aprovechan todo el ancho. Los 17 botones que no son pads empiezan **sin asignar**; los botones de pista y escena encienden su LED cuando tienen una función, mientras que Shift solo se resalta en la interfaz porque el APC mini no tiene LED en ese botón. Los botones de pista y escena se dibujan redondos; Shift mantiene forma rectangular.
 
 También incluye **control remoto por web**: un teléfono, una tablet u otro ordenador de la misma red pueden abrir la página de control, manejar pads, master, la búsqueda dentro de la pista activa y las acciones principales, y **cargar el proyecto `.cuepad` en el equipo anfitrión**. El audio siempre se reproduce en el equipo anfitrión, pero el **APC mini puede conectarse al anfitrión o al PC remoto**, indistintamente: en el segundo caso el navegador usa Web MIDI sobre HTTPS y sincroniza los LEDs por la red.
@@ -266,6 +270,10 @@ Solo el **fader master** está activo de inicio. Los faders de canal sin ninguna
 
 ### Flujo de asignación de fader
 
+![Panel Asignar funciones de CUE PLAYER PAD con botones y faders de canal configurados](docs/capturas/asignar-funciones.png)
+
+*Panel **Asignar funciones** de ejemplo: algunos botones ya tienen función y los dos primeros faders de canal están asignados; el resto sigue sin asignar.*
+
 La forma rápida es usar el cajón **Asignar funciones**:
 
 1. Pulsa **Asignar funciones** en la barra superior.
@@ -357,6 +365,10 @@ La barra de progreso de la cabecera representa la pista activa (la que empezó a
 Al saltar se recrea la fuente de audio en ese punto sin cambiar volumen, mute, ganancia de canal ni el estado del pad. Si saltas al final, la pista se detiene. La búsqueda no se aplica a pads detenidos: primero reproduce la pista.
 
 ## Control remoto
+
+![Página de control remoto de CUE PLAYER PAD en el navegador: master, búsqueda, pads y carga de proyectos](docs/capturas/control-remoto.png)
+
+*Página de control remoto abierta en el navegador: master, búsqueda en la pista activa, los 64 pads y carga de proyectos `.cuepad`.*
 
 El equipo anfitrión comparte una página de control con otros dispositivos de la misma red. El **APC mini puede estar conectado al anfitrión o al PC remoto**: las dos opciones funcionan y se eligen sin cambiar nada en la aplicación.
 
@@ -592,6 +604,10 @@ tools/
   test-updater.js           Prueba de las actualizaciones automáticas
 .github/workflows/
   build.yml                 Compilación automática para Windows y Linux
+docs/capturas/
+  interfaz-principal.png    Captura de la ventana principal con pistas de ejemplo
+  asignar-funciones.png     Captura del cajón Asignar funciones
+  control-remoto.png        Captura de la página de control remoto
 ```
 
 ## Solución de problemas
