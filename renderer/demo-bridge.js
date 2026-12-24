@@ -9,20 +9,20 @@
   if (window.desktop) return;
   if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
 
-  const STORAGE_KEY = 'apcsampler.demo.config.v3';
+  const STORAGE_KEY = 'apcsampler.demo.config.v4';
   const SAMPLE_RATE = 24000;
   const TONE_PREFIX = 'demo://tone/';
   const cache = new Map();
 
   const DEMO_TRACKS = [
-    { note: 0, step: 0, name: 'Demo · Do', volume: 0.9, fader: 48 },
-    { note: 1, step: 2, name: 'Demo · Re', volume: 0.85, fader: 49 },
-    { note: 2, step: 4, name: 'Demo · Mi', volume: 0.8, fader: 50 },
-    { note: 3, step: 7, name: 'Demo · Sol', volume: 0.75, fader: 51 },
-    { note: 8, step: 9, name: 'Demo · La', volume: 0.7, fader: 52 },
-    { note: 9, step: 12, name: 'Demo · Do+', volume: 0.65, fader: 53 },
-    { note: 10, step: 14, name: 'Demo · Re+', volume: 0.6, fader: 54 },
-    { note: 16, step: 16, name: 'Demo · Mi+', volume: 0.55, fader: 55 },
+    { note: 0, step: 0, name: 'Demo · Do', volume: 0.9, fader: null },
+    { note: 1, step: 2, name: 'Demo · Re', volume: 0.85, fader: null },
+    { note: 2, step: 4, name: 'Demo · Mi', volume: 0.8, fader: null },
+    { note: 3, step: 7, name: 'Demo · Sol', volume: 0.75, fader: null },
+    { note: 8, step: 9, name: 'Demo · La', volume: 0.7, fader: null },
+    { note: 9, step: 12, name: 'Demo · Do+', volume: 0.65, fader: null },
+    { note: 10, step: 14, name: 'Demo · Re+', volume: 0.6, fader: null },
+    { note: 16, step: 16, name: 'Demo · Mi+', volume: 0.55, fader: null },
     { note: 24, step: 19, name: 'Demo · Sol+', volume: 0.5, fader: null },
     { note: 32, step: 21, name: 'Demo · La+', volume: 0.45, fader: null },
     { note: 40, step: 24, name: 'Demo · Do++', volume: 0.4, fader: null },

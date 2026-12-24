@@ -792,6 +792,7 @@ function syncChannelFaders() {
     }
 
     view.fader.setValue(found ? found.volume : 1);
+    view.fader.setDisabled(!found);
     view.el.classList.toggle('is-unassigned', !found);
     view.targetEl.textContent = found ? `P${found.note + 1}` : '—';
     view.el.title = found
@@ -811,13 +812,7 @@ function onChannelFader(index, value) {
     }
   }
 
-  if (affected === 0) {
-    setStatus(
-      `El ${ccLabel(cc)} no controla ningún pad. Asígnalo con clic derecho en un pad.`,
-      'muted',
-      2800,
-    );
-  }
+  if (affected === 0) syncChannelFaders();
 }
 
 function togglePadMute(note) {

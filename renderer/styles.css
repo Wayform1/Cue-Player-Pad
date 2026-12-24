@@ -1023,6 +1023,15 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
+.channel-cell.is-unassigned .fader {
+  cursor: default;
+  pointer-events: none;
+}
+
+.channel-cell.is-unassigned .fader-track {
+  opacity: 0.55;
+}
+
 .channel-cell.is-unassigned .fader-fill {
   background: #303846;
 }

@@ -2,7 +2,7 @@
 
 Reproductor de cues de 64 pads para **Node.js + Electron**, a partir del sampler original en Python/Tkinter.
 
-La interfaz ocupa toda la ventana: cuadrícula 8×8 de pads, columna de escenas a la derecha, botones de pista sobre los faders, Shift junto al fader master y ocho faders de canal. El master es un riel vertical a la izquierda. El panel **Asignar funciones** está oculto por defecto y se abre como cajón lateral para elegir qué hace cada botón y cada fader, de modo que los pads aprovechan todo el ancho. Los 17 botones que no son pads empiezan **sin asignar**; los botones de pista y escena encienden su LED cuando tienen una función, mientras que Shift solo se resalta en la interfaz porque el APC mini no tiene LED en ese botón. Los botones de pista y escena se dibujan redondos; Shift mantiene forma rectangular.
+La interfaz ocupa toda la ventana: cuadrícula 8×8 de pads, columna de escenas a la derecha, botones de pista sobre los faders, Shift junto al fader master y ocho faders de canal. El master es un riel vertical a la izquierda y es el único fader activo de inicio; los ocho faders de canal permanecen desactivados hasta que se les asigna una pista. El panel **Asignar funciones** está oculto por defecto y se abre como cajón lateral para elegir qué hace cada botón y cada fader, de modo que los pads aprovechan todo el ancho. Los 17 botones que no son pads empiezan **sin asignar**; los botones de pista y escena encienden su LED cuando tienen una función, mientras que Shift solo se resalta en la interfaz porque el APC mini no tiene LED en ese botón. Los botones de pista y escena se dibujan redondos; Shift mantiene forma rectangular.
 
 También incluye **control remoto por web**: un teléfono, una tablet u otro ordenador de la misma red pueden abrir la página de control, manejar pads, master, la búsqueda dentro de la pista activa y las acciones principales, y **cargar el proyecto `.cuepad` en el equipo anfitrión**. El audio siempre se reproduce en el equipo anfitrión, pero el **APC mini puede conectarse al anfitrión o al PC remoto**, indistintamente: en el segundo caso el navegador usa Web MIDI sobre HTTPS y sincroniza los LEDs por la red.
 
@@ -24,8 +24,8 @@ También incluye **control remoto por web**: un teléfono, una tablet u otro ord
 - Página remota adaptable, pensada para pantallas táctiles, con el estado actualizado en tiempo real y los pads en el mismo orden visual que la ventana principal (fila superior 56–63).
 - Silencio independiente por pista, con indicador visual en el pad.
 - Volumen general con fader vertical, teclado y rueda del ratón.
-- Ocho faders de canal interactivos, sincronizados con los faders físicos CC 48–55.
-- Asignación de los faders del APC mini a pistas concretas y del fader master (CC 56 por defecto).
+- Ocho faders de canal que empiezan **desactivados** y solo responden cuando se les asigna una pista.
+- Asignación de los faders del APC mini (CC 48–55) a pistas concretas y del fader master (CC 56 por defecto, único activo de inicio).
 - Botones de pista (64–71) y de escena (82–89) con acciones configurables: lanzar/parar escena, parar o reproducir columna, silenciar columna, etc. Empiezan sin asignar.
 - Shift (98) configurable, también sin asignar de inicio.
 - Acciones **Reiniciar LEDs y estados**, **Detener todo** y **Parar última** disponibles en la barra superior y asignables a cualquier botón.
@@ -77,6 +77,7 @@ Abre `http://127.0.0.1:5173/`.
 En este modo:
 
 - Se generan pistas sintéticas para probar reproducción, volumen, espectro y menús.
+- Los faders de canal empiezan sin asignar; solo el master está activo de inicio.
 - La configuración se guarda en `localStorage`.
 - La selección de archivos del disco no está disponible; para eso hay que usar `npm start`.
 - El control remoto no está disponible en este modo: solo funciona en la aplicación de escritorio.
@@ -254,13 +255,14 @@ Los ejecutables no están firmados digitalmente. Windows puede mostrar «Windows
 | **Actualizaciones** | Muestra el estado de las actualizaciones automáticas, permite buscar una versión nueva o reiniciar para instalarla. |
 | **Ayuda** | Abre el manual básico. |
 | Botón **Reiniciar LEDs y estados** | Detiene todo y deja las pistas cargadas en amarillo. |
-| Clic en un fader de canal | Asigna el volumen de la pista asociada a ese CC. |
-| Arrastrar un fader | Cambia el volumen general o el de la pista asociada. |
-| Rueda sobre un fader | Ajusta el volumen en pasos pequeños. |
-| Flechas, Page Up/Down, Home/End sobre un fader | Ajuste por teclado. |
+| Clic en un fader de canal asignado | Cambia el volumen de la pista asociada a ese CC. |
+| Clic o arrastre en un fader de canal sin asignar | No hace nada: el fader está desactivado hasta asignarle una pista. |
+| Arrastrar un fader activo | Cambia el volumen general o el de la pista asignada. |
+| Rueda sobre un fader activo | Ajusta el volumen en pasos pequeños. |
+| Flechas, Page Up/Down, Home/End sobre un fader activo | Ajuste por teclado. |
 | `Esc` | Cierra el cajón de asignación; también cancela el modo de asignación de fader, el movimiento de pista, el modo de preselección con pads y la preselección armada. |
 
-Los faders de canal sin ninguna pista asociada aparecen atenuados; al moverlos se indica en la barra de estado que ese CC no controla ningún pad.
+Solo el **fader master** está activo de inicio. Los faders de canal sin ninguna pista asociada aparecen atenuados y desactivados: no responden al ratón, la rueda ni el teclado, y su CC físico (48–55) se ignora hasta que se les asigna una pista.
 
 ### Flujo de asignación de fader
 
@@ -319,8 +321,8 @@ La preselección es transitoria: **Nuevo proyecto**, **Abrir proyecto**, **Reini
 | Elemento | Mensaje |
 | --- | --- |
 | Pads 1–64 | Note On 0–63 |
-| Faders 1–8 | CC 48–55 |
-| Fader master | CC 56 (configurable con **Asignar fader**) |
+| Faders 1–8 | CC 48–55 (inactivos hasta asignarlos a una pista) |
+| Fader master | CC 56 (activo por defecto; configurable con **Asignar fader**) |
 | Botones de pista | Note 64–71 |
 | Botones de escena | Note 82–89 |
 | Shift | Note 98 |

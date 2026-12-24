@@ -1,6 +1,6 @@
 'use strict';
 
-// Pruebas de acciones configurables, LEDs, búsqueda y offsets de AudioEngine.
+// Pruebas de acciones configurables, LEDs, búsqueda, faders y offsets de AudioEngine.
 // Uso: node tools/test-controls.js
 
 const assert = require('node:assert/strict');
@@ -62,6 +62,51 @@ async function main() {
   assert.notEqual(utils.LED.preselected, utils.LED.loaded);
   assert.notEqual(utils.LED.preselected, utils.LED.playing);
   assert.deepEqual(utils.CONTROL_LED, { off: 0, assigned: 1 });
+
+  // Un fader desactivado no responde al teclado ni a la rueda; al activarlo, sí.
+  const { MasterFader } = await import('../renderer/master-fader.js');
+  const previousResizeObserver = global.ResizeObserver;
+  global.ResizeObserver = class { observe() {} disconnect() {} };
+  try {
+    const listeners = {};
+    const attrs = {};
+    const el = {
+      clientHeight: 140,
+      tabIndex: 0,
+      querySelector(selector) {
+        return selector === '.fader-thumb' ? { style: {} } : { style: {} };
+      },
+      setAttribute(name, value) { attrs[name] = String(value); },
+      getAttribute(name) { return attrs[name]; },
+      addEventListener(type, fn) { listeners[type] = fn; },
+      focus() {},
+      setPointerCapture() {},
+      releasePointerCapture() {},
+      getBoundingClientRect() { return { top: 0, height: 140 }; },
+    };
+    let changes = 0;
+    const fader = new MasterFader(el, { onChange: () => { changes += 1; } });
+    fader.setValue(0.5);
+    fader.setDisabled(true);
+    assert.equal(el.tabIndex, -1);
+    assert.equal(el.getAttribute('aria-disabled'), 'true');
+    const disabledValue = fader.value;
+    const blockEvent = { shiftKey: false, preventDefault() {} };
+    listeners.keydown({ ...blockEvent, key: 'ArrowUp' });
+    listeners.wheel({ ...blockEvent, deltaY: -100 });
+    assert.equal(fader.value, disabledValue);
+    assert.equal(changes, 0);
+
+    fader.setDisabled(false);
+    assert.equal(el.tabIndex, 0);
+    assert.equal(el.getAttribute('aria-disabled'), 'false');
+    listeners.keydown({ ...blockEvent, key: 'ArrowUp' });
+    assert.equal(changes, 1);
+    assert.ok(fader.value > disabledValue);
+  } finally {
+    if (previousResizeObserver === undefined) delete global.ResizeObserver;
+    else global.ResizeObserver = previousResizeObserver;
+  }
 
   // Búsqueda dentro de la pista
   assert.equal(seek.clampSeekPosition(-5, 120), 0);

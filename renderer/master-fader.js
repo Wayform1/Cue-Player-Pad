@@ -11,8 +11,10 @@ export class MasterFader {
     this.onChange = onChange;
     this.value = 1;
     this.dragging = false;
+    this.disabled = false;
 
     this.el.setAttribute('aria-orientation', 'vertical');
+    this.el.setAttribute('aria-disabled', 'false');
     this.el.addEventListener('pointerdown', (event) => this.onPointerDown(event));
     this.el.addEventListener('pointermove', (event) => this.onPointerMove(event));
     this.el.addEventListener('pointerup', (event) => this.onPointerUp(event));
@@ -29,6 +31,13 @@ export class MasterFader {
     this.value = clamp01(value);
     this.render();
     if (emit) this.onChange(this.value);
+  }
+
+  setDisabled(disabled) {
+    this.disabled = Boolean(disabled);
+    if (this.disabled) this.dragging = false;
+    this.el.setAttribute('aria-disabled', String(this.disabled));
+    this.el.tabIndex = this.disabled ? -1 : 0;
   }
 
   render() {
@@ -52,7 +61,7 @@ export class MasterFader {
   }
 
   onPointerDown(event) {
-    if (event.button !== 0) return;
+    if (this.disabled || event.button !== 0) return;
     event.preventDefault();
     this.el.focus({ preventScroll: true });
     this.dragging = true;
@@ -65,7 +74,7 @@ export class MasterFader {
   }
 
   onPointerMove(event) {
-    if (!this.dragging) return;
+    if (this.disabled || !this.dragging) return;
     this.setValue(this.valueFromPointer(event), { emit: true });
   }
 
@@ -80,6 +89,7 @@ export class MasterFader {
   }
 
   onKeyDown(event) {
+    if (this.disabled) return;
     const step = event.shiftKey ? 0.1 : 0.02;
     let next = null;
 
@@ -113,6 +123,7 @@ export class MasterFader {
   }
 
   onWheel(event) {
+    if (this.disabled) return;
     event.preventDefault();
     const delta = event.deltaY < 0 ? 0.02 : -0.02;
     this.setValue(this.value + delta, { emit: true });
