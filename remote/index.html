@@ -57,9 +57,18 @@
 
     <div class="now" id="now">Sin reproducción</div>
 
+    <section class="transport-card" aria-label="Búsqueda en la reproducción">
+      <div class="transport-row">
+        <button id="seekBack" type="button" aria-label="Retroceder 5 segundos" disabled>−5 s</button>
+        <span class="transport-time" id="seekTime">00:00 / 00:00</span>
+        <button id="seekForward" type="button" aria-label="Avanzar 5 segundos" disabled>+5 s</button>
+      </div>
+      <input class="seek-range" id="seekRange" type="range" min="0" max="1000" step="1" value="0" aria-label="Posición de la pista activa" disabled>
+    </section>
+
     <section class="grid" id="grid" aria-label="Pads"></section>
 
-    <p class="hint">Toca un pad para reproducir o detener. El audio suena siempre en el equipo anfitrión. Puedes cargar un proyecto .cuepad y conectar el APC mini al anfitrión o a este equipo mediante HTTPS.</p>
+    <p class="hint">Toca un pad para reproducir o detener. Arrastra la barra para moverte por la pista activa. El audio suena siempre en el equipo anfitrión. Puedes cargar un proyecto .cuepad y conectar el APC mini al anfitrión o a este equipo mediante HTTPS.</p>
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

@@ -6,6 +6,7 @@ export const LED = Object.freeze({
   empty: 0,
   loading: 0,
   loaded: 5,   // amarillo
+  preselected: 6, // amarillo parpadeante
   playing: 2,  // verde parpadeante (lo hace el propio APC)
   stopped: 3,  // rojo
 });

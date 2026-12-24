@@ -455,12 +455,15 @@ class RemoteServer {
 
     const allowed = new Set([
       'toggle', 'mute', 'stop_all', 'reset', 'master_mute', 'master', 'control', 'fader',
+      'seek', 'seek_active',
     ]);
     if (!allowed.has(command.kind)) {
       res.writeHead(400, { ...headers, 'content-type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ error: 'Función no permitida' }));
       return;
     }
+
+    const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
 
     if ((command.kind === 'toggle' || command.kind === 'mute')
       && (!Number.isInteger(command.note) || command.note < 0 || command.note > 63)) {
@@ -488,6 +491,28 @@ class RemoteServer {
       res.writeHead(400, { ...headers, 'content-type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ error: 'Volumen no válido' }));
       return;
+    }
+
+    if (command.kind === 'seek'
+      && (!Number.isInteger(command.note) || command.note < 0 || command.note > 63
+        || !isNumber(command.position) || command.position < 0 || command.position > 86400)) {
+      res.writeHead(400, { ...headers, 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'Posición no válida' }));
+      return;
+    }
+
+    if (command.kind === 'seek_active') {
+      const hasPosition = command.position !== undefined;
+      const hasDelta = command.delta !== undefined;
+      const validPosition = isNumber(command.position)
+        && command.position >= 0 && command.position <= 86400;
+      const validDelta = isNumber(command.delta) && Math.abs(command.delta) <= 3600;
+
+      if (hasPosition === hasDelta || (hasPosition && !validPosition) || (hasDelta && !validDelta)) {
+        res.writeHead(400, { ...headers, 'content-type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'Posición no válida' }));
+        return;
+      }
     }
 
     this.onCommand?.(command);

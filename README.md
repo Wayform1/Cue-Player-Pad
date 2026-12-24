@@ -4,18 +4,20 @@ Reproductor de cues de 64 pads para **Node.js + Electron**, a partir del sampler
 
 La interfaz ocupa toda la ventana: cuadrícula 8×8 de pads, columna de escenas a la derecha, botones de pista sobre los faders, Shift junto al fader master y ocho faders de canal. El master es un riel vertical a la izquierda. El panel **Asignar funciones** está oculto por defecto y se abre como cajón lateral para elegir qué hace cada botón y cada fader, de modo que los pads aprovechan todo el ancho. Los 17 botones que no son pads empiezan **sin asignar**; los botones de pista y escena encienden su LED cuando tienen una función, mientras que Shift solo se resalta en la interfaz porque el APC mini no tiene LED en ese botón. Los botones de pista y escena se dibujan redondos; Shift mantiene forma rectangular.
 
-También incluye **control remoto por web**: un teléfono, una tablet u otro ordenador de la misma red pueden abrir la página de control, manejar pads, master y las acciones principales, y **cargar el proyecto `.cuepad` en el equipo anfitrión**. El audio siempre se reproduce en el equipo anfitrión, pero el **APC mini puede conectarse al anfitrión o al PC remoto**, indistintamente: en el segundo caso el navegador usa Web MIDI sobre HTTPS y sincroniza los LEDs por la red.
+También incluye **control remoto por web**: un teléfono, una tablet u otro ordenador de la misma red pueden abrir la página de control, manejar pads, master, la búsqueda dentro de la pista activa y las acciones principales, y **cargar el proyecto `.cuepad` en el equipo anfitrión**. El audio siempre se reproduce en el equipo anfitrión, pero el **APC mini puede conectarse al anfitrión o al PC remoto**, indistintamente: en el segundo caso el navegador usa Web MIDI sobre HTTPS y sincroniza los LEDs por la red.
 
 ## Características
 
 - 8×8 pads con estados vacío, cargando, cargado, sonando y detenido.
 - Clic en un pad vacío para elegir un archivo de audio.
 - Clic en un pad cargado para reproducir o detener la pista.
-- Menú contextual por pad: cargar/reemplazar, reproducir/detener, silenciar, renombrar, editar volumen, asignar/quitar fader, mover y vaciar.
+- **Preselección de pista configurable**: marca una pista sin lanzarla (el pad y su LED parpadean en amarillo) y lánzala o detenla con otro botón. Incluye acciones para anterior/siguiente, preseleccionar tocando un pad, lanzar y quitar la preselección.
+- **Búsqueda dentro de la pista (seek)**: barra de progreso interactiva, botones **−5 s** / **+5 s**, acciones configurables de 5 s y atajos `Alt+←` / `Alt+→`. Solo afecta a la pista activa y conserva volumen, mute, pad y LEDs.
+- Menú contextual por pad: cargar/reemplazar, reproducir/detener, preseleccionar, silenciar, renombrar, editar volumen, asignar/quitar fader, mover y vaciar.
 - Panel **Asignar funciones** para botones, faders de canal y fader master, oculto por defecto y abierto como cajón lateral.
 - Botón **Asignar funciones** en la barra superior; el panel se cierra con la ✕, con `Esc` o tocando fuera.
 - **Actualizaciones automáticas** en la app instalada de Windows y en el AppImage de Linux: comprueba GitHub Releases al arrancar, descarga en segundo plano y permite reiniciar e instalar desde la propia aplicación.
-- **Control remoto** desde el navegador de un teléfono, tablet u otro PC de la misma red: 64 pads, master, mute, detener todo y reiniciar LEDs, sin instalar nada ni introducir códigos.
+- **Control remoto** desde el navegador de un teléfono, tablet u otro PC de la misma red: 64 pads, master, mute, detener todo, reiniciar LEDs y búsqueda dentro de la pista activa, sin instalar nada ni introducir códigos.
 - **Descubrir equipos en la red**: botón en el diálogo **Remoto** que busca otras instancias de CUE PLAYER PAD abiertas en la misma red local y muestra sus direcciones HTTP/HTTPS listas para copiar.
 - **Carga remota de proyectos `.cuepad`**: el archivo se sube desde el navegador y se abre en el equipo anfitrión, sin monitor ni teclado en ese equipo.
 - **APC mini en el anfitrión o en el equipo remoto**: la página HTTPS permite conectar un APC al PC remoto y enviar pads, botones y faders por la red, con LEDs sincronizados.
@@ -136,8 +138,8 @@ La aplicación se puede empaquetar para abrirla con doble clic y copiarla a otro
 
 Se generan dos archivos:
 
-- **`CUE-Player-Pad-Setup-2.4.0.exe`** — instalador normal, con accesos directos en el escritorio y el menú Inicio, y actualizaciones automáticas.
-- **`CUE-Player-Pad-2.4.0-portable.exe`** — un único archivo que no necesita instalación. Cópialo a otro ordenador Windows y ábrelo con doble clic. No se actualiza solo.
+- **`CUE-Player-Pad-Setup-2.5.0.exe`** — instalador normal, con accesos directos en el escritorio y el menú Inicio, y actualizaciones automáticas.
+- **`CUE-Player-Pad-2.5.0-portable.exe`** — un único archivo que no necesita instalación. Cópialo a otro ordenador Windows y ábrelo con doble clic. No se actualiza solo.
 
 El ejecutable portable guarda la copia de recuperación de la sesión en `%APPDATA%\CUE PLAYER PAD\pads.json`, así que no es portable al 100 %: los archivos de audio y la configuración no viajan dentro del `.exe`. Para llevar una sesión completa a otro equipo, usa **Guardar proyecto…** y el archivo `.cuepad`.
 
@@ -147,12 +149,12 @@ El AppImage es un único archivo ejecutable que ya incluye Electron y todas las 
 
 Para usarlo:
 
-1. Copia `CUE-Player-Pad-2.4.0-x86_64.AppImage` al equipo Linux.
+1. Copia `CUE-Player-Pad-2.5.0-x86_64.AppImage` al equipo Linux.
 2. Dale permiso de ejecución y ábrelo:
 
 ```bash
-chmod +x CUE-Player-Pad-2.4.0-x86_64.AppImage
-./CUE-Player-Pad-2.4.0-x86_64.AppImage
+chmod +x CUE-Player-Pad-2.5.0-x86_64.AppImage
+./CUE-Player-Pad-2.5.0-x86_64.AppImage
 ```
 
 También puedes hacer doble clic si el explorador de archivos permite ejecutarlo.
@@ -166,7 +168,7 @@ sudo apt install libfuse2
 En Ubuntu 24.04 el paquete se llama `libfuse2t64`. Si no quieres instalar FUSE, ejecuta el AppImage extrayéndolo en una carpeta temporal:
 
 ```bash
-./CUE-Player-Pad-2.4.0-x86_64.AppImage --appimage-extract-and-run
+./CUE-Player-Pad-2.5.0-x86_64.AppImage --appimage-extract-and-run
 ```
 
 Para audio y MIDI no hace falta configuración adicional en la mayoría de equipos: funciona con PipeWire o PulseAudio y con ALSA para el APC mini. Si el controlador no aparece, comprueba que tu usuario tenga acceso al audio y vuelve a iniciar sesión:
@@ -184,7 +186,7 @@ npm ci
 npm run dist:appimage
 ```
 
-El resultado queda en `dist/CUE-Player-Pad-2.4.0-x86_64.AppImage`.
+El resultado queda en `dist/CUE-Player-Pad-2.5.0-x86_64.AppImage`.
 
 `npm run dist:linux` sigue disponible y genera el mismo AppImage junto con el resto de objetivos de Linux configurados. En Windows y macOS no se puede generar directamente porque el AppImage necesita enlaces simbólicos; usa Docker o GitHub Actions.
 
@@ -218,7 +220,7 @@ El proyecto incluye `.github/workflows/build.yml`. Si subes el proyecto a GitHub
 3. Pulsa **Run workflow**.
 4. Al terminar, descarga los artefactos de Windows y Linux desde la misma ejecución.
 
-El flujo también se ejecuta al publicar una etiqueta de versión, por ejemplo `v2.4.0`, y en ese caso además crea la GitHub Release con los instaladores y los metadatos `latest*.yml` que usan las actualizaciones automáticas. Consulta **Publicar una versión nueva** más arriba.
+El flujo también se ejecuta al publicar una etiqueta de versión, por ejemplo `v2.5.0`, y en ese caso además crea la GitHub Release con los instaladores y los metadatos `latest*.yml` que usan las actualizaciones automáticas. Consulta **Publicar una versión nueva** más arriba.
 
 ### Aviso de SmartScreen
 
@@ -232,7 +234,12 @@ Los ejecutables no están firmados digitalmente. Windows puede mostrar «Windows
 | --- | --- |
 | Clic en pad vacío | Abre el diálogo para cargar una pista. |
 | Clic en pad cargado | Selecciona el pad y reproduce o detiene la pista. |
-| Clic derecho en un pad | Selecciona el pad y abre el menú contextual. |
+| `Shift` + clic en pad cargado | Preselecciona la pista (amarillo parpadeante) sin reproducirla; otro `Shift` + clic la quita. |
+| Clic derecho en un pad | Selecciona el pad y abre el menú contextual, incluida la preselección. |
+| Clic o arrastre en la barra de progreso | Salta a cualquier punto de la pista activa. |
+| Botones **−5 s** / **+5 s** | Retroceden o avanzan 5 segundos la pista activa. |
+| `Alt+←` / `Alt+→` | Retroceden o avanzan 5 segundos la pista activa. |
+| <code>&larr;</code>/<code>&rarr;</code>, <code>Page Up/Down</code>, <code>Home</code>/<code>End</code> con la barra enfocada | Mueven 5 s, 15 s o van al principio/final. |
 | Clic en un botón de pista o escena | Ejecuta la acción asignada; si no tiene ninguna, lo indica en la barra de estado. |
 | Clic derecho en un botón del hardware | Salta al selector de ese botón en el panel **Asignar funciones**. |
 | Selector del panel **BOTONES** | Asigna la función de cualquiera de los 17 botones. |
@@ -251,7 +258,7 @@ Los ejecutables no están firmados digitalmente. Windows puede mostrar «Windows
 | Arrastrar un fader | Cambia el volumen general o el de la pista asociada. |
 | Rueda sobre un fader | Ajusta el volumen en pasos pequeños. |
 | Flechas, Page Up/Down, Home/End sobre un fader | Ajuste por teclado. |
-| `Esc` | Cierra el cajón de asignación; también cancela el modo de asignación de fader o de mover pista. |
+| `Esc` | Cierra el cajón de asignación; también cancela el modo de asignación de fader, el movimiento de pista, el modo de preselección con pads y la preselección armada. |
 
 Los faders de canal sin ninguna pista asociada aparecen atenuados; al moverlos se indica en la barra de estado que ese CC no controla ningún pad.
 
@@ -291,11 +298,21 @@ La distribución sigue al APC mini MK1:
 
 - La escena 1 es la fila inferior de pads (pads 1–8). El botón 82 está arriba y lanza la escena 8; el 89 está abajo y lanza la escena 1.
 - Los botones de pista 64–71 corresponden a las columnas 1–8, de izquierda a derecha.
-- Cada botón se puede asignar desde el panel **Asignar funciones** o con clic derecho sobre él. Hay acciones de escena y columna, del pad seleccionado, del master y de navegación, además de **Sin asignar**.
+- Cada botón se puede asignar desde el panel **Asignar funciones** o con clic derecho sobre él. Hay acciones de escena y columna, del pad seleccionado, del master, de navegación, de **Preselección de pista** y de **Búsqueda en la reproducción** (5 s), además de **Sin asignar**.
 - Al empezar, todos los botones están en **Sin asignar**: elige tú qué hace cada uno, por ejemplo reiniciar LEDs y estados o detener todo.
 - **Quitar todo** deja de nuevo los 17 botones sin asignar.
-- Los botones de pista y escena **encienden su LED** cuando tienen una función asignada; al volver a **Sin asignar** se apagan. Shift se resalta en la pantalla, pero el APC mini no tiene LED en ese botón.
+- Los botones de pista y escena **encienden su LED** cuando tienen una función asignada; al volver a **Sin asignar** se apagan. El botón asignado a **Preseleccionar tocando un pad** parpadea en amarillo mientras está armado esperando el pad. Shift se resalta en la pantalla, pero el APC mini no tiene LED en ese botón.
 - Los botones de pista y escena se dibujan redondos en la interfaz; Shift mantiene forma rectangular.
+
+#### Preseleccionar y lanzar desde el APC mini
+
+1. En **Asignar funciones**, asigna por ejemplo un botón a **Preseleccionar tocando un pad** y otro a **Lanzar la pista preseleccionada**. Puedes añadir **Preseleccionar la pista anterior/siguiente** y **Quitar la preselección**.
+2. Pulsa el botón de elegir: su LED parpadea en amarillo y la barra de estado pide tocar un pad.
+3. Toca un pad con pista: queda **preseleccionado** con el LED amarillo parpadeante, sin empezar a sonar.
+4. Pulsa el botón de lanzar: la pista suena en verde parpadeante; si vuelves a pulsarlo se detiene y la preselección sigue parpadeando en amarillo.
+5. `Esc` o el botón de quitar cancelan la preselección.
+
+La preselección es transitoria: **Nuevo proyecto**, **Abrir proyecto**, **Reiniciar LEDs** y **Vaciar** un pad la eliminan, y no se guarda en `pads.json`.
 
 ### Mapa MIDI del APC mini MK1
 
@@ -316,12 +333,26 @@ Estados de LED usados en los pads:
 | Cargado | 5 (amarillo) |
 | Sonando | 2 (verde, parpadeo del propio APC) |
 | Detenido | 3 (rojo) |
+| Preseleccionado | 6 (amarillo parpadeante) |
 
-Los botones de pista y escena encienden un LED fijo cuando tienen una función asignada; los que están en **Sin asignar** permanecen apagados. El LED no distingue la función concreta, solo indica que el botón está configurado.
+La prioridad de los pads es: sonando (verde) por encima de preseleccionado (amarillo parpadeante). Si una pista preseleccionada está sonando, su contorno amarillo discontinuo sigue visible en la interfaz y al detenerla vuelve a parpadear en amarillo.
+
+Los botones de pista y escena encienden un LED fijo cuando tienen una función asignada; los que están en **Sin asignar** permanecen apagados. El botón **Preseleccionar tocando un pad** usa el amarillo parpadeante (6) mientras está armado. El LED no distingue la función concreta, solo indica que el botón está configurado o armado.
 
 El botón **Shift** del APC mini no tiene LED físico, así que la aplicación no puede encenderlo. Al asignarle una función, Shift se resalta en la interfaz con el mismo estilo que los botones asignados; el mensaje MIDI de la nota 98 sigue enviándose, pero el controlador no lo muestra.
 
-El botón de reinicio deja los pads cargados en amarillo (5), los vacíos apagados (0) y vuelve a encender solo los LEDs de los botones asignados.
+El botón de reinicio deja los pads cargados en amarillo (5), los vacíos apagados (0), quita la preselección y vuelve a encender solo los LEDs de los botones asignados.
+
+### Búsqueda dentro de la pista (seek)
+
+La barra de progreso de la cabecera representa la pista activa (la que empezó a sonar más recientemente de las que siguen sonando):
+
+- **Clic o arrastre** sobre la barra para saltar a ese punto; también funciona con pantalla táctil.
+- Botones **−5 s** y **+5 s** junto al reloj, o `Alt+←` / `Alt+→` desde cualquier punto de la ventana.
+- Con la barra enfocada: `←`/`→` ±5 s, `Page Down`/`Page Up` ±15 s, `Home`/`End` al principio o al final.
+- Acciones configurables **Retroceder 5 s** y **Avanzar 5 s** en **Asignar funciones** o en un botón del APC.
+
+Al saltar se recrea la fuente de audio en ese punto sin cambiar volumen, mute, ganancia de canal ni el estado del pad. Si saltas al final, la pista se detiene. La búsqueda no se aplica a pads detenidos: primero reproduce la pista.
 
 ## Control remoto
 
@@ -418,6 +449,8 @@ Detalles de seguridad y uso en directo:
 
 - Ver los 64 pads con su nombre y estado (libre, cargado, sonando, detenido o silenciado), en el mismo orden que la ventana principal.
 - Tocar un pad para reproducirlo o detenerlo. Los pads vacíos aparecen desactivados.
+- Ver la preselección del anfitrión: el pad preseleccionado parpadea en amarillo en la página.
+- Mover la pista activa con la barra de transporte y los botones **−5 s** / **+5 s**.
 - Mover el **master**, activar el mute general, **Detener todo** y **Reiniciar LEDs**.
 - Cargar un proyecto `.cuepad` en el equipo anfitrión.
 - Con un APC conectado al equipo remoto por HTTPS: pulsar los pads, los 16 botones de pista y escena, Shift y los faders, igual que si estuvieran conectados al anfitrión.
@@ -539,7 +572,8 @@ renderer/
   styles.css                Tema oscuro, panel hardware, pads, faders, cajón y diálogos
   app.js                    Controlador principal: estado, pads, reproducción, cajón y control remoto
   actions.js                Acciones de los botones del hardware (sin asignar al inicio)
-  audio-engine.js           Web Audio, ganancias y decodificación
+  audio-engine.js           Web Audio, ganancias, decodificación y reproducción con offset
+  seek.js                   Cálculo puro de posiciones y fracciones de búsqueda
   midi.js                   Web MIDI y LEDs del APC mini
   spectrum.js               Visualizador FFT
   master-fader.js           Fader vertical accesible
@@ -552,6 +586,8 @@ tools/
   test-project-format.js    Prueba del contenedor .cuepad sin abrir Electron
   test-remote-server.js     Prueba del servidor HTTP/HTTPS remoto
   test-discovery.js         Prueba del descubrimiento UDP entre dos instancias
+  test-controls.js          Prueba de acciones, LEDs de preselección, seek y offsets
+  test-updater.js           Prueba de las actualizaciones automáticas
 .github/workflows/
   build.yml                 Compilación automática para Windows y Linux
 ```
@@ -612,6 +648,21 @@ Es normal: el **APC mini no tiene LED en el botón Shift**, así que ningún pro
 - Revisa `pads.json` y `pads.recuperacion.json` en esa carpeta; son copias de la sesión, no el proyecto del show.
 - El proyecto bueno es el `.cuepad`: si algo se pierde, vuelve a abrirlo con **Abrir proyecto…**.
 
+### La barra de búsqueda o el seek no responden
+
+- La búsqueda solo actúa sobre pistas que están sonando; si no hay ninguna activa, la barra y los botones **−5 s** / **+5 s** aparecen desactivados. Pulsa un pad para reproducir una pista.
+- El seek mueve la pista activa, es decir, la que empezó a sonar más recientemente. Si quieres mover otra, detén la más reciente o lánzala de nuevo.
+- En el APC mini, las acciones de 5 s se asignan desde **Asignar funciones** o con clic derecho sobre el botón.
+- Si buscas al final de la pista, la reproducción se detiene y el pad queda en rojo (o amarillo parpadeante si estaba preseleccionado).
+
+### La preselección no parpadea en el APC mini
+
+- Comprueba que la pista está cargada y que el pad o su LED se muestran en amarillo parpadeante en la ventana principal.
+- Si al lanzarla suena, el pad pasa a verde parpadeante por prioridad; vuelve a detenerla para ver de nuevo el amarillo parpadeante.
+- En el APC mini, la preselección usa el LED amarillo parpadeante (velocidad 6); al lanzarse pasa al verde del pad. Si el botón de elegir preselección está armado, su LED también parpadea en amarillo.
+- El Mk2 puede interpretar la velocidad 6 con otro color; esta app usa el mapa de LEDs del MK1.
+- El botón físico debe estar asignado a **Preseleccionar tocando un pad** y, tras pulsarlo, su LED debe parpadear en amarillo mientras espera el pad.
+
 ### Ver errores de la interfaz
 
 En modo desarrollo, pulsa `F12` o `Ctrl+Shift+I` para abrir las herramientas de desarrollo.
@@ -625,7 +676,7 @@ En modo desarrollo, pulsa `F12` o `Ctrl+Shift+I` para abrir las herramientas de 
 - El contenedor `.cuepad` se valida en el proceso principal: firma, versión, límites de tamaño, SHA-256 de cada audio, pads 0–63 e identificador seguro antes de extraer nada. Las rutas absolutas originales no se guardan dentro del proyecto.
 - La lectura de audio está limitada a archivos de hasta 512 MB.
 - El servidor remoto no pide contraseña y escucha en la red local; está pensado para redes cerradas o de confianza. No lo expongas directamente a Internet.
-- Solo se aceptan las órdenes `toggle`, `mute`, `stop_all`, `reset`, `master_mute`, `master`, `control` (notas 64–71, 82–89 y 98) y `fader` (CC 0–127) con notas y volúmenes en rango; el resto se rechaza con `400`. El servidor también limita el tamaño de las órdenes y el número de clientes conectados.
+- Solo se aceptan las órdenes `toggle`, `mute`, `stop_all`, `reset`, `master_mute`, `master`, `control` (notas 64–71, 82–89 y 98), `fader` (CC 0–127), `seek` (pad 0–63 y posición 0–86400 s) y `seek_active` (posición 0–86400 s o desplazamiento ±3600 s); el resto se rechaza con `400`. El servidor también limita el tamaño de las órdenes y el número de clientes conectados.
 - Las órdenes que abren diálogos nativos, como **Cargar pista**, se ignoran cuando llegan desde el control remoto. La página remota no puede navegar por el disco ni leer, escribir o borrar archivos del anfitrión: solo puede enviar un `.cuepad` completo, que se valida y extrae en una carpeta temporal antes de tocar la sesión.
 - El certificado HTTPS se genera en el propio equipo con `selfsigned` y se guarda en la carpeta de datos de usuario. La clave privada no sale de ese equipo y no se incluye en los proyectos `.cuepad`.
 - La página remota se sirve desde la carpeta `remote` con una CSP propia y sin acceso al sistema de archivos ni al puente de Electron.
@@ -644,7 +695,7 @@ En modo desarrollo, pulsa `F12` o `Ctrl+Shift+I` para abrir las herramientas de 
 - En Windows, el APC mini solo puede estar conectado a un programa a la vez: úsalo en el anfitrión o en el PC remoto, no en los dos simultáneamente.
 - El APC en el equipo remoto requiere Web MIDI y un contexto seguro: Chrome o Edge de escritorio y Chrome de Android. Firefox, Safari e iOS no lo admiten.
 - Los LEDs del APC remoto llegan por SSE con un pequeño retardo; los faders se agrupan cada 60 ms para no saturar la red. El audio sigue sonando siempre en el anfitrión.
-- Desde la página remota se reproducen pads, se ajusta el master, se usan mute, detener todo y reiniciar LEDs, y se carga un proyecto `.cuepad`; el renombrado, las asignaciones y el guardado de proyectos siguen en la ventana de Electron.
+- Desde la página remota se reproducen pads, se ajusta el master, se usan mute, detener todo y reiniciar LEDs, se mueve la pista activa dentro de su duración y se carga un proyecto `.cuepad`; el renombrado, las asignaciones y el guardado de proyectos siguen en la ventana de Electron.
 - El AppImage no se puede compilar directamente en Windows: usa Docker, un equipo Linux o GitHub Actions.
 
 ## Créditos

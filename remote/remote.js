@@ -18,12 +18,19 @@
   const projectPick = document.getElementById('projectPick');
   const projectLoad = document.getElementById('projectLoad');
   const projectProgress = document.getElementById('projectProgress');
+  const seekBack = document.getElementById('seekBack');
+  const seekForward = document.getElementById('seekForward');
+  const seekTime = document.getElementById('seekTime');
+  const seekRange = document.getElementById('seekRange');
 
   let lastPads = [];
   let lastState = null;
   let masterDragging = false;
   let masterSendTimer = null;
   let masterQueued = null;
+  let seekDragging = false;
+  let seekSendTimer = null;
+  let seekQueued = null;
   let toastTimer = null;
   let receivedState = false;
   let pickedProject = null;
@@ -31,6 +38,11 @@
   let projectStatusSticky = false;
 
   const padEls = [];
+
+  function formatTime(seconds) {
+    const total = Math.max(0, Math.ceil(Number(seconds) || 0));
+    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  }
 
   function setConnection(mode, text) {
     conn.classList.toggle('is-on', mode === 'on');
@@ -265,20 +277,23 @@
       const { button, name } = view;
       const loaded = Boolean(pad.loaded);
       const isPlaying = pad.status === 'playing';
+      const isPreselected = Boolean(pad.preselected) && loaded;
 
       button.classList.toggle('is-loaded', loaded && !isPlaying && pad.status !== 'stopped');
       button.classList.toggle('is-playing', isPlaying);
       button.classList.toggle('is-stopped', pad.status === 'stopped');
+      button.classList.toggle('is-preselected', isPreselected);
       button.classList.toggle('is-muted', Boolean(pad.muted));
       button.classList.toggle('is-empty', !loaded);
       button.disabled = !loaded;
 
       name.textContent = loaded ? (pad.name || `Pad ${note + 1}`) : 'Libre';
+      const stateText = isPlaying ? 'sonando' : pad.status === 'stopped' ? 'detenido' : 'cargado';
       button.title = loaded
-        ? `${pad.name || `Pad ${note + 1}`} · ${isPlaying ? 'sonando' : pad.status === 'stopped' ? 'detenido' : 'cargado'} · ${Math.round((pad.volume ?? 1) * 100)} %${pad.muted ? ' · silenciado' : ''}`
+        ? `${pad.name || `Pad ${note + 1}`} · ${stateText} · ${Math.round((pad.volume ?? 1) * 100)} %${pad.muted ? ' · silenciado' : ''}${isPreselected ? ' · preseleccionada (amarillo parpadeante)' : ''}`
         : 'Pad vacío';
       button.setAttribute('aria-label', loaded
-        ? `Pad ${note + 1}, ${pad.name || 'sin nombre'}, ${isPlaying ? 'sonando' : 'cargado'}`
+        ? `Pad ${note + 1}, ${pad.name || 'sin nombre'}, ${stateText}${isPreselected ? ', preseleccionada' : ''}`
         : `Pad ${note + 1}, vacío`);
 
       if (isPlaying) {
@@ -300,6 +315,32 @@
       : 'CUE PLAYER PAD · Remoto';
   }
 
+  function renderSeek(state) {
+    const active = state?.active && typeof state.active === 'object' ? state.active : null;
+    const duration = Math.max(0, Number(active?.duration) || 0);
+    const position = Math.max(0, Number(active?.position) || 0);
+    const hasActive = Boolean(active) && duration > 0;
+
+    seekBack.disabled = !hasActive;
+    seekForward.disabled = !hasActive;
+    seekRange.disabled = !hasActive;
+    seekRange.classList.toggle('is-idle', !hasActive);
+
+    if (!hasActive) {
+      seekTime.textContent = '00:00 / 00:00';
+      if (!seekDragging) seekRange.value = '0';
+      seekRange.setAttribute('aria-valuetext', 'Sin reproducción');
+      return;
+    }
+
+    const clamped = Math.min(position, duration);
+    seekTime.textContent = `${formatTime(clamped)} / ${formatTime(duration)}`;
+    if (!seekDragging) {
+      seekRange.value = String(Math.round((clamped / duration) * 1000));
+    }
+    seekRange.setAttribute('aria-valuetext', `${formatTime(clamped)} de ${formatTime(duration)}`);
+  }
+
   function renderMaster(state) {
     const value = Math.round((state.master ?? 1) * 100);
     masterValue.textContent = `${value}%`;
@@ -318,6 +359,7 @@
     setConnection('on', 'Conectado');
     renderMaster(state);
     renderProject(state.project);
+    renderSeek(state);
     if (Array.isArray(state.pads)) renderPads(state.pads);
     window.CuePadRemoteMidi?.updateState(state);
   }
@@ -381,6 +423,41 @@
   });
 
   masterMute.addEventListener('click', () => { void sendCommand({ kind: 'master_mute' }); });
+
+  function queueSeekPosition(seconds) {
+    seekQueued = seconds;
+    if (seekSendTimer !== null) return;
+    seekSendTimer = setTimeout(() => {
+      seekSendTimer = null;
+      if (seekQueued === null) return;
+      const position = seekQueued;
+      seekQueued = null;
+      void sendCommand({ kind: 'seek_active', position });
+    }, 90);
+  }
+
+  seekBack.addEventListener('click', async () => {
+    if (await sendCommand({ kind: 'seek_active', delta: -5 })) showToast('Retrocedido 5 s');
+  });
+
+  seekForward.addEventListener('click', async () => {
+    if (await sendCommand({ kind: 'seek_active', delta: 5 })) showToast('Avanzado 5 s');
+  });
+
+  seekRange.addEventListener('pointerdown', () => { seekDragging = true; });
+  seekRange.addEventListener('pointerup', () => { seekDragging = false; });
+  seekRange.addEventListener('pointercancel', () => { seekDragging = false; });
+  seekRange.addEventListener('change', () => { seekDragging = false; });
+  seekRange.addEventListener('input', () => {
+    const duration = Math.max(0, Number(lastState?.active?.duration) || 0);
+    if (duration <= 0) return;
+    seekDragging = true;
+    const ratio = Math.max(0, Math.min(1, Number(seekRange.value) / 1000));
+    const position = ratio * duration;
+    seekTime.textContent = `${formatTime(position)} / ${formatTime(duration)}`;
+    seekRange.setAttribute('aria-valuetext', `${formatTime(position)} de ${formatTime(duration)}`);
+    queueSeekPosition(position);
+  });
 
   stopAll.addEventListener('click', async () => {
     if (await sendCommand({ kind: 'stop_all' })) showToast('Todas las pistas detenidas');

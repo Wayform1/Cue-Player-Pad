@@ -30,6 +30,12 @@ import {
   clamp01,
   fmt,
 } from './utils.js';
+import {
+  clampSeekPosition,
+  seekBy,
+  seekFraction,
+  safeDuration,
+} from './seek.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -61,6 +67,9 @@ const ui = {
   nowName: $('nowName'),
   clock: $('clock'),
   progress: $('progress'),
+  progressTrack: $('progressTrack'),
+  seekBackButton: $('seekBackButton'),
+  seekForwardButton: $('seekForwardButton'),
   spectrum: $('spectrum'),
   masterValue: $('masterValue'),
   masterRail: $('masterRail'),
@@ -145,6 +154,8 @@ const state = {
   learn: null,
   moving: null,
   selected: 0,
+  preselected: null,
+  preselecting: false,
   masterMuted: false,
   controls: defaultControls(),
 };
@@ -160,6 +171,7 @@ const pads = Array.from({ length: PAD_COUNT }, (_, note) => ({
   source: null,
   status: 'empty',
   startedAt: 0,
+  launchSeq: 0,
   duration: 0,
   loading: false,
   pendingPath: null,
@@ -186,6 +198,8 @@ let configReady = false;
 let savePending = false;
 let uiLoopTimer = null;
 let mappingFlashTimer = null;
+let launchSeq = 0;
+let seekDrag = null;
 let projectName = null;
 let projectApplyBusy = false;
 
@@ -286,7 +300,18 @@ function createPadView(note) {
     '<span class="pad-vol"><span class="pad-vol-fill"></span></span>',
   ].join('');
 
-  el.addEventListener('click', () => onPad(note, { gui: true }));
+  el.addEventListener('click', (event) => {
+    if (event.shiftKey) {
+      if (pads[note].buffer) {
+        selectPad(note);
+        preselectPad(note);
+      } else {
+        setStatus('Ese pad está vacío · cárgalo antes de preseleccionarlo', 'muted', 2200);
+      }
+      return;
+    }
+    onPad(note, { gui: true });
+  });
   el.addEventListener('contextmenu', (event) => {
     event.preventDefault();
     selectPad(note);
@@ -397,6 +422,7 @@ function renderPad(note) {
   if (pad.loading) classes.push('is-busy');
   if (pad.muted) classes.push('is-muted');
   if (state.selected === note) classes.push('is-selected');
+  if (state.preselected === note) classes.push('is-preselected');
   if (highlighted) classes.push('is-highlight');
   view.el.className = classes.join(' ');
 
@@ -417,18 +443,28 @@ function renderPad(note) {
   const extras = [];
   if (pad.muted) extras.push('silenciado');
   if (pad.fader !== null) extras.push(ccLabel(pad.fader));
+  if (state.preselected === note) extras.push('preseleccionada');
   view.el.setAttribute(
     'aria-label',
     `Pad ${note + 1}${name ? `: ${name}` : ''}, ${statusLabel(pad)}${extras.length ? `, ${extras.join(', ')}` : ''}`,
   );
+  const preselectedNote = state.preselected === note ? ' · preseleccionada (amarillo parpadeante)' : '';
   view.el.title = name
-    ? `Pad ${note + 1} · ${name}\n${statusLabel(pad)} · ${Math.round(pad.volume * 100)} %${pad.fader !== null ? ` · ${ccLabel(pad.fader)}` : ''}${pad.muted ? ' · silenciado' : ''}`
+    ? `Pad ${note + 1} · ${name}\n${statusLabel(pad)} · ${Math.round(pad.volume * 100)} %${pad.fader !== null ? ` · ${ccLabel(pad.fader)}` : ''}${pad.muted ? ' · silenciado' : ''}${preselectedNote}`
     : `Pad ${note + 1} · vacío`;
+}
+
+function padLed(note) {
+  const pad = pads[note];
+  if (!pad) return LED.empty;
+  if (pad.status === 'playing') return LED.playing;
+  if (state.preselected === note && pad.buffer) return LED.preselected;
+  return LED[pad.status] ?? LED.empty;
 }
 
 function setPadStatus(note, status) {
   pads[note].status = status;
-  midi?.led(note, LED[status] ?? 0);
+  midi?.led(note, padLed(note));
   renderPad(note);
   if (state.selected === note) renderSelected();
   updateControlLeds();
@@ -437,7 +473,7 @@ function setPadStatus(note, status) {
 
 function syncAllLeds() {
   for (let note = 0; note < PAD_COUNT; note += 1) {
-    midi?.led(note, LED[pads[note].status] ?? 0);
+    midi?.led(note, padLed(note));
   }
   updateControlLeds();
 }
@@ -452,17 +488,22 @@ function renderControl(note) {
   const action = state.controls[note];
   const info = actionInfo(action);
   const assigned = Boolean(action) && action !== 'none';
-  const lit = assigned;
-  const velocity = lit ? CONTROL_LED.assigned : CONTROL_LED.off;
+  const armed = assigned && action === 'preselect_pick' && state.preselecting;
+  const velocity = armed ? LED.preselected : assigned ? CONTROL_LED.assigned : CONTROL_LED.off;
 
   view.noteEl.textContent = note === SHIFT_NOTE ? 'SHIFT' : String(note);
   view.actionEl.textContent = info.short;
-  view.el.title = `${controlTitle(note)} · nota ${note}\n${info.label}`;
+  view.el.title = `${controlTitle(note)} · nota ${note}\n${info.label}${armed ? '\nArmado: toca un pad para preseleccionarlo' : ''}`;
   view.el.dataset.led = String(velocity);
   view.el.classList.remove('is-playing', 'is-alert');
-  view.el.classList.toggle('is-assigned', lit);
+  view.el.classList.toggle('is-armed', armed);
+  view.el.classList.toggle('is-assigned', assigned);
   view.el.classList.toggle('is-unassigned', !assigned);
-  view.el.setAttribute('aria-label', `${controlTitle(note)}, ${info.label}`);
+  view.el.setAttribute(
+    'aria-label',
+    `${controlTitle(note)}, ${info.label}${armed ? ', armado para elegir pad' : ''}`,
+  );
+  view.el.setAttribute('aria-pressed', String(armed));
 }
 
 function renderControls() {
@@ -511,6 +552,134 @@ function selectRelative(delta) {
 function renderSelected() {
   // El inspector se sustituyó por el panel de asignación. La selección solo
   // afecta a las acciones «pad seleccionado» y al menú contextual.
+}
+
+/* ---------- Preselección de pista ---------- */
+
+function setPreselected(note, { select = true } = {}) {
+  let next = note;
+  if (next !== null && next !== undefined) {
+    next = Number(next);
+    if (!Number.isInteger(next) || next < 0 || next >= PAD_COUNT || !pads[next].buffer) {
+      next = null;
+    }
+  } else {
+    next = null;
+  }
+
+  const previous = state.preselected;
+  state.preselected = next;
+
+  for (const index of new Set([previous, next])) {
+    if (index === null) continue;
+    midi?.led(index, padLed(index));
+    renderPad(index);
+  }
+
+  if (select && next !== null) selectPad(next);
+  updateControlLeds();
+  publishRemoteState(true);
+  return next;
+}
+
+function preselectPad(note, { announce = true } = {}) {
+  const pad = pads[note];
+  if (!pad?.buffer) {
+    setStatus('Ese pad no tiene ninguna pista cargada', 'muted', 2200);
+    return false;
+  }
+
+  state.preselecting = false;
+  setPreselected(note);
+
+  if (announce) {
+    setStatus(
+      `Preseleccionada P${note + 1} · «${displayName(pad) || 'sin nombre'}» · parpadea en amarillo`,
+      'ok',
+      2600,
+    );
+  }
+  return true;
+}
+
+function preselectRelative(delta) {
+  const loaded = [];
+  for (let note = 0; note < PAD_COUNT; note += 1) {
+    if (pads[note].buffer) loaded.push(note);
+  }
+
+  if (loaded.length === 0) {
+    setStatus('No hay pistas cargadas para preseleccionar', 'muted', 2400);
+    return;
+  }
+
+  let index = state.preselected === null ? -1 : loaded.indexOf(state.preselected);
+  if (index === -1) {
+    const next = delta >= 0 ? loaded[0] : loaded[loaded.length - 1];
+    preselectPad(next);
+    return;
+  }
+
+  const next = loaded[(index + delta + loaded.length) % loaded.length];
+  preselectPad(next);
+}
+
+function togglePreselectPick() {
+  if (state.preselecting) {
+    state.preselecting = false;
+    updateControlLeds();
+    setStatus('Preselección con pads cancelada', 'muted', 2000);
+    publishRemoteState();
+    return;
+  }
+
+  cancelModes({ announce: false });
+  state.preselecting = true;
+  updateControlLeds();
+  setStatus(
+    'Preseleccionar: toca un pad con pista para marcarlo sin lanzarlo   ·   Esc para cancelar',
+    'info',
+    0,
+  );
+  publishRemoteState();
+}
+
+function launchPreselected() {
+  const note = state.preselected;
+  const pad = note === null ? null : pads[note];
+
+  if (!pad?.buffer) {
+    setStatus('No hay ninguna pista preseleccionada · marca una en amarillo', 'muted', 2600);
+    return;
+  }
+
+  state.preselecting = false;
+
+  if (pad.status === 'playing') {
+    stopPad(note, true);
+    setStatus(`Pista preseleccionada detenida: «${displayName(pad) || `Pad ${note + 1}`}»`, 'ok', 2300);
+  } else if (startPad(note)) {
+    setStatus(`Pista preseleccionada lanzada: «${displayName(pad) || `Pad ${note + 1}`}»`, 'ok', 2300);
+  }
+
+  renderPad(note);
+  updateControlLeds();
+  publishRemoteState();
+}
+
+function clearPreselection() {
+  const hadPreselection = state.preselected !== null;
+  const wasPicking = state.preselecting;
+
+  if (!hadPreselection && !wasPicking) {
+    setStatus('No hay ninguna pista preseleccionada', 'muted', 2200);
+    return;
+  }
+
+  state.preselecting = false;
+  setPreselected(null, { select: false });
+  updateControlLeds();
+  setStatus(hadPreselection ? 'Preselección quitada' : 'Preselección con pads cancelada', 'ok', 2000);
 }
 
 /* ---------- Master ---------- */
@@ -673,6 +842,7 @@ function startLearn(kind, note = null) {
   cancelModes({ announce: false });
   state.learn = { kind, note };
   updateAssignUi();
+  updateControlLeds();
 
   if (kind === 'track') renderPad(note);
 
@@ -763,11 +933,14 @@ function cancelModes({ announce = true } = {}) {
   if (state.moving !== null) affected.add(state.moving);
   if (state.learn?.kind === 'track') affected.add(state.learn.note);
 
+  const wasPreselecting = state.preselecting;
   state.moving = null;
   state.learn = null;
+  state.preselecting = false;
 
   for (const note of affected) renderPad(note);
   updateAssignUi();
+  if (wasPreselecting) updateControlLeds();
   if (announce) resetStatus();
 }
 
@@ -800,6 +973,7 @@ function doMove(source, destination) {
     'buffer',
     'duration',
     'startedAt',
+    'launchSeq',
   ];
 
   for (const field of fields) {
@@ -807,6 +981,9 @@ function doMove(source, destination) {
     from[field] = to[field];
     to[field] = value;
   }
+
+  if (state.preselected === source) state.preselected = destination;
+  else if (state.preselected === destination) state.preselected = source;
 
   from.loading = false;
   to.loading = false;
@@ -821,8 +998,8 @@ function doMove(source, destination) {
 
   applyPadGain(source);
   applyPadGain(destination);
-  midi?.led(source, LED[from.status]);
-  midi?.led(destination, LED[to.status]);
+  midi?.led(source, padLed(source));
+  midi?.led(destination, padLed(destination));
   renderPad(source);
   renderPad(destination);
   syncChannelFaders();
@@ -830,6 +1007,7 @@ function doMove(source, destination) {
   selectPad(destination);
   updateControlLeds();
   scheduleSave();
+  publishRemoteState(true);
 
   setStatus(
     swapped
@@ -844,6 +1022,7 @@ function clearPad(note) {
 
   pad.loadToken += 1;
   stopPad(note, false);
+  if (state.preselected === note) state.preselected = null;
 
   pad.path = null;
   pad.name = null;
@@ -853,6 +1032,7 @@ function clearPad(note) {
   pad.buffer = null;
   pad.source = null;
   pad.startedAt = 0;
+  pad.launchSeq = 0;
   pad.duration = 0;
   pad.loading = false;
   pad.pendingPath = null;
@@ -878,9 +1058,34 @@ function executeControl(note, { source = 'ui' } = {}) {
     return;
   }
 
+  if (state.preselecting && action !== 'preselect_pick') {
+    state.preselecting = false;
+  }
+
   switch (action) {
     case 'reset_state':
       resetPerformance();
+      break;
+    case 'preselect_prev':
+      preselectRelative(-1);
+      break;
+    case 'preselect_next':
+      preselectRelative(1);
+      break;
+    case 'preselect_pick':
+      togglePreselectPick();
+      break;
+    case 'preselect_launch':
+      launchPreselected();
+      break;
+    case 'preselect_clear':
+      clearPreselection();
+      break;
+    case 'seek_backward_5':
+      seekActiveBy(-5);
+      break;
+    case 'seek_forward_5':
+      seekActiveBy(5);
       break;
     case 'stop_all':
       stopAll();
@@ -1067,6 +1272,8 @@ function toggleColumnMute(column) {
 
 function resetPerformance() {
   cancelModes({ announce: false });
+  state.preselecting = false;
+  state.preselected = null;
 
   let stopped = 0;
   for (let note = 0; note < PAD_COUNT; note += 1) {
@@ -1081,6 +1288,7 @@ function resetPerformance() {
 
     pad.muted = false;
     pad.startedAt = 0;
+    pad.launchSeq = 0;
     applyPadGain(note);
 
     if (pad.loading) {
@@ -1092,11 +1300,14 @@ function resetPerformance() {
   }
 
   state.masterMuted = false;
+  launchSeq = 0;
   engine?.setMaster(state.master);
   renderMaster();
   syncChannelFaders();
   syncAllLeds();
   renderSelected();
+  updateControlLeds();
+  publishRemoteState(true);
 
   setStatus(
     stopped > 0
@@ -1111,6 +1322,9 @@ function resetPerformance() {
 
 function resetProject({ announce = true, save = true } = {}) {
   cancelModes({ announce: false });
+  state.preselecting = false;
+  state.preselected = null;
+  launchSeq = 0;
 
   for (let note = 0; note < PAD_COUNT; note += 1) {
     const pad = pads[note];
@@ -1129,6 +1343,7 @@ function resetProject({ announce = true, save = true } = {}) {
     pad.buffer = null;
     pad.source = null;
     pad.startedAt = 0;
+    pad.launchSeq = 0;
     pad.duration = 0;
     pad.loading = false;
     pad.pendingPath = null;
@@ -1154,6 +1369,8 @@ function resetProject({ announce = true, save = true } = {}) {
   syncChannelFaders();
   refreshFaderAssignments();
   syncAllLeds();
+  updateControlLeds();
+  publishRemoteState(true);
   selectPad(0);
   setIdleStatus('Sesión vacía · Abre un proyecto .cuepad para cargar el show', 'muted');
   if (save) scheduleSave();
@@ -1324,6 +1541,7 @@ function installPreloadedPads(items) {
     pad.buffer = item.buffer;
     pad.source = null;
     pad.startedAt = 0;
+    pad.launchSeq = 0;
     pad.duration = item.buffer.duration;
     pad.loading = false;
     pad.pendingPath = null;
@@ -1434,6 +1652,20 @@ function openContextMenu(note, x, y) {
         label: pad.status === 'playing' ? 'Detener' : 'Reproducir',
         disabled: !hasTrack,
         action: () => togglePad(note),
+      },
+      {
+        label: state.preselected === note
+          ? 'Quitar preselección (amarillo)'
+          : 'Preseleccionar (amarillo parpadeante)',
+        disabled: !hasTrack,
+        action: () => {
+          if (state.preselected === note) {
+            setPreselected(null, { select: false });
+            setStatus('Preselección quitada', 'ok', 2000);
+          } else {
+            preselectPad(note);
+          }
+        },
       },
       {
         label: pad.muted ? 'Quitar mute' : 'Silenciar',
@@ -1856,7 +2088,7 @@ function setupInspector() {
 
 function startPad(note) {
   const pad = pads[note];
-  if (!pad.buffer || !engine) return;
+  if (!pad.buffer || !engine) return false;
 
   if (pad.source) stopPad(note, false);
   void engine.resume();
@@ -1870,19 +2102,24 @@ function startPad(note) {
       'error',
       8000,
     );
-    return;
+    return false;
   }
 
   pad.source = source;
   pad.startedAt = engine.now();
   pad.duration = pad.buffer.duration;
+  pad.launchSeq = ++launchSeq;
   setPadStatus(note, 'playing');
 
   source.onended = () => {
     if (pad.source !== source) return;
     pad.source = null;
     setPadStatus(note, 'stopped');
+    updateNowPlaying();
   };
+
+  updateNowPlaying();
+  return true;
 }
 
 function stopPad(note, markStopped = true) {
@@ -1898,6 +2135,7 @@ function stopPad(note, markStopped = true) {
   if (markStopped && pad.status === 'playing') {
     setPadStatus(note, 'stopped');
   }
+  updateNowPlaying();
 }
 
 function togglePad(note) {
@@ -1905,6 +2143,246 @@ function togglePad(note) {
   if (!pad.buffer) return;
   if (pad.status === 'playing') stopPad(note, true);
   else startPad(note);
+}
+
+/* ---------- Búsqueda dentro de la pista ---------- */
+
+function activePadNote() {
+  let newest = -1;
+  for (let note = 0; note < PAD_COUNT; note += 1) {
+    const pad = pads[note];
+    if (pad.status !== 'playing' || !pad.source) continue;
+    if (newest === -1) {
+      newest = note;
+      continue;
+    }
+    const current = pads[newest];
+    if (pad.launchSeq > current.launchSeq
+      || (pad.launchSeq === current.launchSeq && pad.startedAt > current.startedAt)) {
+      newest = note;
+    }
+  }
+  return newest;
+}
+
+function padElapsed(pad) {
+  if (!pad || pad.status !== 'playing' || !pad.source || !engine) return 0;
+  const length = safeDuration(pad.duration || pad.buffer?.duration || 0);
+  const elapsed = engine.now() - pad.startedAt;
+  if (!Number.isFinite(elapsed)) return 0;
+  return Math.max(0, Math.min(length, elapsed));
+}
+
+function seekPad(note, seconds, { announce = true } = {}) {
+  const pad = pads[note];
+  if (!pad?.buffer) return false;
+
+  if (pad.status !== 'playing' || !pad.source || !engine) {
+    if (announce) {
+      setStatus('Reproduce una pista para moverte a otro punto de ella', 'muted', 2400);
+    }
+    return false;
+  }
+
+  const duration = safeDuration(pad.duration || pad.buffer.duration || 0);
+  const target = clampSeekPosition(seconds, duration);
+  const name = displayName(pad) || `Pad ${note + 1}`;
+
+  if (duration <= 0) return false;
+
+  if (target >= duration) {
+    stopPad(note, true);
+    updateNowPlaying();
+    publishRemoteState(true);
+    if (announce) setStatus(`«${name}» ha llegado al final`, 'ok', 1800);
+    return true;
+  }
+
+  let source;
+  try {
+    source = engine.play(note, pad.buffer, target);
+  } catch (error) {
+    setStatus(
+      `No se pudo mover «${name}»: ${error instanceof Error ? error.message : error}`,
+      'error',
+      6000,
+    );
+    return false;
+  }
+
+  const previous = pad.source;
+  pad.source = source;
+  pad.startedAt = engine.now() - target;
+  pad.duration = pad.buffer.duration;
+  source.onended = () => {
+    if (pad.source !== source) return;
+    pad.source = null;
+    setPadStatus(note, 'stopped');
+    updateNowPlaying();
+  };
+
+  if (previous) {
+    previous.onended = null;
+    engine.stop(previous);
+  }
+
+  updateNowPlaying();
+  publishRemoteState(true);
+
+  if (announce) {
+    setStatus(
+      `«${name}» · ${fmt(target)} de ${fmt(duration)}`,
+      'ok',
+      1600,
+    );
+  }
+  return true;
+}
+
+function seekActiveBy(delta, { announce = true } = {}) {
+  const note = activePadNote();
+  if (note === -1) {
+    if (announce) setStatus('No hay pistas sonando · pulsa un pad para reproducir una pista', 'muted', 2400);
+    return false;
+  }
+
+  const pad = pads[note];
+  const duration = safeDuration(pad.duration || pad.buffer?.duration || 0);
+  const target = seekBy(padElapsed(pad), delta, duration);
+  return seekPad(note, target, { announce });
+}
+
+function seekActiveTo(seconds, { announce = true } = {}) {
+  const note = activePadNote();
+  if (note === -1) {
+    if (announce) setStatus('No hay pistas sonando · pulsa un pad para reproducir una pista', 'muted', 2400);
+    return false;
+  }
+  return seekPad(note, seconds, { announce });
+}
+
+function seekActiveToFraction(fraction, { announce = false } = {}) {
+  const note = activePadNote();
+  if (note === -1) return false;
+  const pad = pads[note];
+  const duration = safeDuration(pad.duration || pad.buffer?.duration || 0);
+  return seekPad(note, seekFraction(fraction, duration), { announce });
+}
+
+function progressRatioFromEvent(event) {
+  const rect = ui.progressTrack.getBoundingClientRect();
+  if (!rect.width) return 0;
+  return clamp01((event.clientX - rect.left) / rect.width);
+}
+
+function setupSeekControls() {
+  ui.seekBackButton.addEventListener('click', () => seekActiveBy(-5));
+  ui.seekForwardButton.addEventListener('click', () => seekActiveBy(5));
+
+  ui.progressTrack.addEventListener('pointerdown', (event) => {
+    if (event.button !== undefined && event.button !== 0) return;
+    if (activePadNote() === -1) {
+      setStatus('No hay pistas sonando · pulsa un pad para reproducir una pista', 'muted', 2400);
+      return;
+    }
+    event.preventDefault();
+    try {
+      ui.progressTrack.setPointerCapture(event.pointerId);
+    } catch {
+      // Algunos navegadores no permiten capturar el puntero.
+    }
+    seekDrag = { pointerId: event.pointerId, ratio: -1 };
+    ui.progressTrack.classList.add('is-seeking');
+    const ratio = progressRatioFromEvent(event);
+    seekDrag.ratio = ratio;
+    seekActiveToFraction(ratio);
+  });
+
+  ui.progressTrack.addEventListener('pointermove', (event) => {
+    if (!seekDrag || event.pointerId !== seekDrag.pointerId) return;
+    event.preventDefault();
+    const ratio = progressRatioFromEvent(event);
+    if (Math.abs(ratio - seekDrag.ratio) < 0.002) return;
+    seekDrag.ratio = ratio;
+    seekActiveToFraction(ratio);
+  });
+
+  const finishDrag = (event) => {
+    if (!seekDrag || event.pointerId !== seekDrag.pointerId) return;
+    if (event.type === 'pointerup') {
+      const ratio = progressRatioFromEvent(event);
+      if (Math.abs(ratio - seekDrag.ratio) >= 0.0005) {
+        seekDrag.ratio = ratio;
+        seekActiveToFraction(ratio);
+      }
+    }
+    const pointerId = seekDrag.pointerId;
+    seekDrag = null;
+    ui.progressTrack.classList.remove('is-seeking');
+    try {
+      ui.progressTrack.releasePointerCapture(pointerId);
+    } catch {
+      // La captura ya se había liberado.
+    }
+    const note = activePadNote();
+    if (note !== -1) {
+      const pad = pads[note];
+      const name = displayName(pad) || `Pad ${note + 1}`;
+      setStatus(
+        `«${name}» · ${fmt(padElapsed(pad))} de ${fmt(pad.duration || pad.buffer?.duration || 0)}`,
+        'ok',
+        1600,
+      );
+    }
+  };
+
+  ui.progressTrack.addEventListener('pointerup', finishDrag);
+  ui.progressTrack.addEventListener('pointercancel', finishDrag);
+  ui.progressTrack.addEventListener('lostpointercapture', () => {
+    if (!seekDrag) return;
+    seekDrag = null;
+    ui.progressTrack.classList.remove('is-seeking');
+  });
+
+  ui.progressTrack.addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    let handled = true;
+
+    switch (event.key) {
+      case 'ArrowLeft':
+      case 'ArrowDown':
+        seekActiveBy(-5);
+        break;
+      case 'ArrowRight':
+      case 'ArrowUp':
+        seekActiveBy(5);
+        break;
+      case 'PageDown':
+        seekActiveBy(-15);
+        break;
+      case 'PageUp':
+        seekActiveBy(15);
+        break;
+      case 'Home':
+        seekActiveTo(0);
+        break;
+      case 'End':
+        seekActiveTo(Number.MAX_SAFE_INTEGER);
+        break;
+      default:
+        handled = false;
+    }
+
+    if (handled) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  });
+}
+
+function isEditableTarget(target) {
+  if (!(target instanceof Element)) return false;
+  return Boolean(target.closest('input, textarea, select, [contenteditable="true"]'));
 }
 
 function onPad(note, { gui = false } = {}) {
@@ -1925,6 +2403,18 @@ function onPad(note, { gui = false } = {}) {
   }
 
   const pad = pads[note];
+
+  if (state.preselecting) {
+    if (pad.buffer) {
+      preselectPad(note);
+    } else {
+      setStatus('Ese pad está vacío · toca un pad con pista para preseleccionarlo', 'muted', 2400);
+      renderPad(note);
+    }
+    renderSelected();
+    return;
+  }
+
   if (!pad.buffer) {
     renderPad(note);
     renderSelected();
@@ -1956,7 +2446,11 @@ function stopLast() {
   let target = -1;
   for (let note = 0; note < PAD_COUNT; note += 1) {
     if (pads[note].status !== 'playing') continue;
-    if (target === -1 || pads[note].startedAt > pads[target].startedAt) target = note;
+    if (target === -1
+      || pads[note].launchSeq > pads[target].launchSeq
+      || (pads[note].launchSeq === pads[target].launchSeq && pads[note].startedAt > pads[target].startedAt)) {
+      target = note;
+    }
   }
 
   if (target === -1) {
@@ -2044,6 +2538,7 @@ async function loadPadFromPath(note, path, options = {}) {
     pad.path = path;
     pad.duration = buffer.duration;
     pad.startedAt = 0;
+    pad.launchSeq = 0;
     pad.loading = false;
     pad.pendingPath = null;
 
@@ -2282,15 +2777,13 @@ function handleMidiStatus(info) {
 /* ---------- Reloj y progreso ---------- */
 
 function updateNowPlaying() {
-  let newest = -1;
   let count = 0;
-
   for (let note = 0; note < PAD_COUNT; note += 1) {
     const pad = pads[note];
-    if (pad.status !== 'playing' || !pad.source) continue;
-    count += 1;
-    if (newest === -1 || pad.startedAt > pads[newest].startedAt) newest = note;
+    if (pad.status === 'playing' && pad.source) count += 1;
   }
+
+  const newest = activePadNote();
 
   if (newest === -1) {
     ui.nowState.textContent = 'SIN REPRODUCCIÓN';
@@ -2300,14 +2793,26 @@ function updateNowPlaying() {
     ui.clock.classList.remove('is-running', 'is-low');
     ui.progress.style.transform = 'scaleX(0)';
     ui.progress.classList.remove('is-low');
+    ui.seekBackButton.disabled = true;
+    ui.seekForwardButton.disabled = true;
+    ui.seekBackButton.classList.add('is-idle');
+    ui.seekForwardButton.classList.add('is-idle');
+    ui.progressTrack.classList.add('is-idle');
+    ui.progressTrack.setAttribute('aria-valuenow', '0');
+    ui.progressTrack.setAttribute('aria-valuetext', 'Sin reproducción');
+    ui.progressTrack.setAttribute('aria-disabled', 'true');
+    ui.progressTrack.title = 'Reproduce una pista para saltar a cualquier punto';
     return;
   }
 
   const pad = pads[newest];
   const length = Math.max(0.001, pad.duration || pad.buffer?.duration || 0.001);
-  const elapsed = Math.max(0, (engine?.now() || 0) - pad.startedAt);
+  const elapsed = padElapsed(pad);
   const remaining = Math.max(0, length - elapsed);
   const name = displayName(pad);
+  const percent = Math.round(Math.min(1, elapsed / length) * 100);
+  const elapsedText = fmt(elapsed);
+  const lengthText = fmt(length);
 
   ui.nowState.textContent = `REPRODUCIENDO${count > 1 ? `   ·   +${count - 1} más` : ''}`;
   ui.nowName.textContent = name;
@@ -2317,6 +2822,15 @@ function updateNowPlaying() {
   ui.clock.classList.toggle('is-low', remaining <= 5);
   ui.progress.style.transform = `scaleX(${Math.min(1, elapsed / length)})`;
   ui.progress.classList.toggle('is-low', remaining <= 5);
+  ui.seekBackButton.disabled = false;
+  ui.seekForwardButton.disabled = false;
+  ui.seekBackButton.classList.remove('is-idle');
+  ui.seekForwardButton.classList.remove('is-idle');
+  ui.progressTrack.classList.remove('is-idle');
+  ui.progressTrack.setAttribute('aria-valuenow', String(percent));
+  ui.progressTrack.setAttribute('aria-valuetext', `${elapsedText} de ${lengthText}`);
+  ui.progressTrack.setAttribute('aria-disabled', 'false');
+  ui.progressTrack.title = `Posición ${elapsedText} de ${lengthText} · pulsa o arrastra para saltar`;
 }
 
 function startUiLoop() {
@@ -2344,9 +2858,16 @@ let remoteProjectBusy = false;
 function buildRemoteState() {
   const controls = {};
   for (const note of CONTROL_NOTES) {
-    const assigned = Boolean(state.controls[note]) && state.controls[note] !== 'none';
-    controls[note] = assigned ? CONTROL_LED.assigned : CONTROL_LED.off;
+    const action = state.controls[note];
+    const assigned = Boolean(action) && action !== 'none';
+    const armed = assigned && action === 'preselect_pick' && state.preselecting;
+    controls[note] = armed
+      ? LED.preselected
+      : (assigned ? CONTROL_LED.assigned : CONTROL_LED.off);
   }
+
+  const activeNote = activePadNote();
+  const activePad = activeNote === -1 ? null : pads[activeNote];
 
   return {
     app: 'CUE PLAYER PAD',
@@ -2354,6 +2875,15 @@ function buildRemoteState() {
     master: Math.round(state.master * 1000) / 1000,
     masterMuted: state.masterMuted,
     selected: state.selected,
+    preselected: state.preselected,
+    preselecting: state.preselecting,
+    active: activePad
+      ? {
+        note: activeNote,
+        position: Math.round(padElapsed(activePad) * 100) / 100,
+        duration: Math.round(safeDuration(activePad.duration || activePad.buffer?.duration || 0) * 100) / 100,
+      }
+      : null,
     pads: pads.map((pad, note) => ({
       note,
       name: displayName(pad).slice(0, 80),
@@ -2361,7 +2891,8 @@ function buildRemoteState() {
       muted: pad.muted,
       volume: Math.round(pad.volume * 100) / 100,
       loaded: Boolean(pad.buffer),
-      led: LED[pad.status] ?? 0,
+      preselected: state.preselected === note && Boolean(pad.buffer),
+      led: padLed(note),
     })),
     controls,
   };
@@ -2396,11 +2927,34 @@ function applyRemoteCommand(command) {
 
   switch (command.kind) {
     case 'toggle':
-      if (hasNote) togglePad(note);
+      if (hasNote) {
+        if (state.preselecting && pads[note].buffer) {
+          preselectPad(note);
+        } else {
+          togglePad(note);
+        }
+      }
       break;
     case 'mute':
       if (hasNote) togglePadMute(note);
       break;
+    case 'seek': {
+      const position = Number(command.position);
+      if (hasNote && Number.isFinite(position)) {
+        seekPad(note, position, { announce: false });
+      }
+      break;
+    }
+    case 'seek_active': {
+      if (command.position !== undefined) {
+        const position = Number(command.position);
+        if (Number.isFinite(position)) seekActiveTo(position, { announce: false });
+      } else if (command.delta !== undefined) {
+        const delta = Number(command.delta);
+        if (Number.isFinite(delta)) seekActiveBy(delta);
+      }
+      break;
+    }
     case 'control': {
       const control = Number(command.note);
       if (CONTROL_NOTES.includes(control)) executeControl(control, { source: 'remote' });
@@ -2986,6 +3540,14 @@ function setupUpdater() {
 
 function setupKeyboard() {
   document.addEventListener('keydown', (event) => {
+    if (!event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    if (isEditableTarget(event.target)) return;
+    event.preventDefault();
+    seekActiveBy(event.key === 'ArrowLeft' ? -5 : 5);
+  });
+
+  document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     if (
       ui.renameDialog.open
@@ -2996,7 +3558,7 @@ function setupKeyboard() {
       || ui.helpDialog.open
     ) return;
     if (contextMenu?.isOpen) return;
-    if (state.moving !== null || state.learn !== null) {
+    if (state.moving !== null || state.learn !== null || state.preselecting) {
       event.preventDefault();
       cancelModes();
       return;
@@ -3016,6 +3578,7 @@ async function boot() {
   setupMaster();
   setupChannelFaders();
   setupInspector();
+  setupSeekControls();
   setupDialogs();
   setupAssignmentPanel();
   setupProjectActions();
@@ -3140,6 +3703,7 @@ async function boot() {
   refreshFaderAssignments();
   syncAllLeds();
   renderSelected();
+  updateNowPlaying();
 
   if (firstLoaded === -1) {
     setIdleStatus('Sesión vacía · Abre un proyecto .cuepad para cargar el show', 'muted');

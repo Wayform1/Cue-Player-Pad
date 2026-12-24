@@ -143,6 +143,9 @@ async function main() {
       { kind: 'master_mute' },
       { kind: 'stop_all' },
       { kind: 'reset' },
+      { kind: 'seek', note: 0, position: 12.5 },
+      { kind: 'seek_active', delta: -5 },
+      { kind: 'seek_active', position: 30 },
     ];
 
     const accepted = [];
@@ -162,6 +165,14 @@ async function main() {
       { kind: 'fader', cc: 48.5, value: 0.5 },
       { kind: 'toggle', note: 64 },
       { kind: 'shutdown' },
+      { kind: 'seek', note: 64, position: 1 },
+      { kind: 'seek', note: 0, position: -1 },
+      { kind: 'seek', note: 0 },
+      { kind: 'seek', note: 0, position: '5' },
+      { kind: 'seek_active', delta: 4000 },
+      { kind: 'seek_active', position: -2 },
+      { kind: 'seek_active' },
+      { kind: 'seek_active', delta: 1, position: 2 },
     ];
 
     const rejected = [];
@@ -247,6 +258,14 @@ async function main() {
       && statuses[5] === 400
       && statuses[6] === 400
       && statuses[7] === 400
+      && statuses[8] === 400
+      && statuses[9] === 400
+      && statuses[10] === 400
+      && statuses[11] === 400
+      && statuses[12] === 400
+      && statuses[13] === 400
+      && statuses[14] === 400
+      && statuses[15] === 400
       && result.uploadStatus === 200
       && result.uploadOk
       && result.uploadName === 'prueba.cuepad'

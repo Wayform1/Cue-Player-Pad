@@ -209,8 +209,59 @@ input:focus-visible {
 }
 
 .clock-wrap {
-  min-width: 92px;
+  min-width: 168px;
   text-align: right;
+}
+
+.clock-line {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.seek-btn {
+  flex: none;
+  padding: 3px 5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.seek-btn:hover {
+  border-color: rgba(76, 201, 255, 0.5);
+  background: rgba(76, 201, 255, 0.12);
+  color: var(--accent);
+}
+
+.seek-btn:active {
+  transform: translateY(1px);
+}
+
+.seek-btn:disabled,
+.seek-btn.is-idle {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.seek-btn:disabled:hover,
+.seek-btn.is-idle:hover {
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+}
+
+.seek-btn:focus-visible,
+.progress-track:focus-visible {
+  outline: 2px solid rgba(76, 201, 255, 0.75);
+  outline-offset: 2px;
 }
 
 .clock {
@@ -233,19 +284,48 @@ input:focus-visible {
 }
 
 .progress-track {
+  position: relative;
   width: 100%;
-  height: 3px;
+  height: 7px;
   margin-top: 7px;
   overflow: hidden;
-  border-radius: 3px;
+  border-radius: 999px;
   background: #252c38;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  transition: box-shadow 0.12s ease, background 0.12s ease;
+}
+
+.progress-track::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  content: "";
+}
+
+.progress-track:hover,
+.progress-track.is-seeking {
+  background: #313a49;
+  box-shadow: 0 0 0 2px rgba(76, 201, 255, 0.18);
+}
+
+.progress-track.is-seeking {
+  cursor: grabbing;
+}
+
+.progress-track.is-idle {
+  cursor: default;
+  opacity: 0.55;
 }
 
 .progress-fill {
   width: 100%;
   height: 100%;
   background: linear-gradient(90deg, var(--accent), var(--green));
-  border-radius: 3px;
+  border-radius: inherit;
   transform: scaleX(0);
   transform-origin: left center;
 }
@@ -571,6 +651,21 @@ input:focus-visible {
     0 0 0 2px rgba(76, 201, 255, 0.28);
 }
 
+.pad.is-preselected:not(.is-playing) {
+  border-color: #ffe066;
+  background: linear-gradient(155deg, #ffe680, #e8b51f);
+  color: #161208;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 0 20px rgba(255, 209, 64, 0.45);
+  animation: pad-preselect 0.8s steps(1, end) infinite;
+}
+
+.pad.is-preselected.is-playing {
+  outline: 3px dashed #ffd84d;
+  outline-offset: -4px;
+}
+
 .pad-num {
   position: absolute;
   top: 5px;
@@ -826,6 +921,18 @@ input:focus-visible {
 .hw-btn.is-alert .hw-led {
   background: var(--red);
   box-shadow: 0 0 7px rgba(255, 93, 104, 0.8);
+}
+
+.hw-btn.is-armed {
+  border-color: rgba(255, 209, 64, 0.75);
+  color: #ffeaa0;
+  background: linear-gradient(155deg, #3a3218, #1d180c);
+}
+
+.hw-btn.is-armed .hw-led {
+  background: #ffd84d;
+  box-shadow: 0 0 8px rgba(255, 209, 64, 0.9);
+  animation: hw-blink 0.7s steps(1, end) infinite;
 }
 
 .hw-btn.is-unassigned {
@@ -1927,6 +2034,27 @@ input:focus-visible {
   }
 }
 
+@keyframes pad-preselect {
+  0%,
+  49.99% {
+    border-color: #fff1a8;
+    background: linear-gradient(155deg, #fff29a, #ffcc33);
+    box-shadow:
+      inset 0 0 0 3px rgba(255, 240, 153, 0.95),
+      0 0 26px rgba(255, 209, 64, 0.85);
+    filter: brightness(1.16);
+  }
+  50%,
+  100% {
+    border-color: rgba(245, 197, 66, 0.35);
+    background: linear-gradient(155deg, #d9ad2c, #a47a13);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 235, 150, 0.3),
+      0 0 6px rgba(255, 209, 64, 0.22);
+    filter: brightness(0.9);
+  }
+}
+
 @keyframes hw-blink {
   0%,
   49.99% {
@@ -1965,6 +2093,15 @@ input:focus-visible {
 
   .clock {
     font-size: 25px;
+  }
+
+  .clock-wrap {
+    min-width: 148px;
+  }
+
+  .seek-btn {
+    padding: 2px 4px;
+    font-size: 7px;
   }
 
   .toolbar {
@@ -2076,7 +2213,9 @@ input:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .pad.is-playing,
-  .hw-btn.is-playing .hw-led {
+  .pad.is-preselected,
+  .hw-btn.is-playing .hw-led,
+  .hw-btn.is-armed .hw-led {
     animation: none;
   }
 

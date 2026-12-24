@@ -43,8 +43,23 @@
       </div>
 
       <div class="clock-wrap">
-        <div class="clock" id="clock">00:00</div>
-        <div class="progress-track" aria-hidden="true">
+        <div class="clock-line">
+          <button class="seek-btn" id="seekBackButton" type="button" aria-label="Retroceder 5 segundos" title="Retroceder 5 s (Alt+←)">−5 s</button>
+          <div class="clock" id="clock">00:00</div>
+          <button class="seek-btn" id="seekForwardButton" type="button" aria-label="Avanzar 5 segundos" title="Avanzar 5 s (Alt+→)">+5 s</button>
+        </div>
+        <div
+          class="progress-track"
+          id="progressTrack"
+          role="slider"
+          tabindex="0"
+          aria-label="Posición de la pista activa"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+          aria-valuetext="Sin reproducción"
+          title="Pulsa o arrastra para saltar a cualquier punto de la pista activa"
+        >
           <div class="progress-fill" id="progress"></div>
         </div>
       </div>
@@ -284,8 +299,20 @@
           <ul>
             <li><b>Clic en un pad vacío</b> para elegir un archivo de audio.</li>
             <li><b>Clic en un pad cargado</b> para reproducir o detener la pista.</li>
-            <li><b>Clic derecho en un pad</b>: cargar, reproducir, silenciar, renombrar, volumen, mover, asignar fader o vaciar.</li>
+            <li><b>Clic derecho en un pad</b>: cargar, reproducir, preseleccionar, silenciar, renombrar, volumen, mover, asignar fader o vaciar.</li>
             <li>Los pads amarillos tienen pista; los verdes están sonando y los rojos se han detenido.</li>
+            <li><b>Saltar a cualquier punto</b>: pulsa o arrastra la barra de progreso de la barra superior mientras suena una pista. Los botones <b>−5 s</b> y <b>+5 s</b> (o <code>Alt+←</code> / <code>Alt+→</code>) avanzan o retroceden de 5 en 5 segundos sin detener la reproducción.</li>
+          </ul>
+        </section>
+
+        <section class="help-section">
+          <h3>Preseleccionar y lanzar</h3>
+          <ul>
+            <li>La <b>preselección</b> marca una pista cargada sin reproducirla: el pad y su LED parpadean en amarillo.</li>
+            <li>En <b>Asignar funciones</b> hay acciones para <b>preseleccionar la pista anterior o siguiente</b>, <b>preseleccionar tocando un pad</b>, <b>lanzar la pista preseleccionada</b> y <b>quitar la preselección</b>.</li>
+            <li>Flujo típico en el APC mini: asigna un botón a <b>Preseleccionar tocando un pad</b>, pulsa ese botón y toca el pad deseado; después pulsa el botón asignado a <b>Lanzar la pista preseleccionada</b>. También puedes ciclar con los botones de anterior/siguiente.</li>
+            <li>Al lanzarla, el pad pasa a verde parpadeante mientras suena; si se detiene, vuelve a parpadear en amarillo mientras siga preseleccionada. Puedes usar <b>Shift + clic</b> en un pad o el menú contextual para preseleccionar desde la ventana.</li>
+            <li>El botón <b>Reiniciar LEDs</b>, <b>Nuevo proyecto</b> y <b>Abrir proyecto</b> quitan la preselección.</li>
           </ul>
         </section>
 
@@ -298,6 +325,7 @@
             <li>Para el master, pulsa <b>Asignar</b> y mueve el fader físico que quieras usar como volumen general; <b>Quitar</b> lo libera.</li>
             <li>También puedes asignar un fader desde el menú contextual de un pad.</li>
             <li>Los botones de pista y de escena encienden su LED cuando tienen una función asignada; los que están sin asignar quedan apagados con <b>Quitar todo</b>. El botón Shift no tiene LED en el APC mini, pero la interfaz lo resalta cuando está asignado.</li>
+            <li>Las acciones de <b>Preselección de pista</b> y <b>Búsqueda en la reproducción</b> también se pueden asignar a cualquier botón del controlador.</li>
           </ul>
         </section>
 
@@ -310,7 +338,7 @@
             <li>El audio siempre suena en este equipo; el navegador solo envía órdenes y, cuando lo pides, sube el archivo del proyecto.</li>
             <li>La carga remota permite trabajar sin monitor ni teclado en el equipo anfitrión: elige o arrastra el <code>.cuepad</code>, pulsa <b>Cargar en el servidor</b> y confirma el reemplazo de la sesión.</li>
             <li>El APC mini puede estar conectado a este equipo o al equipo remoto. Para el remoto, abre la dirección <b>HTTPS</b>, acepta el aviso del certificado y pulsa <b>Conectar APC</b> en la página. Funciona en Chrome o Edge de escritorio y en Chrome de Android; Safari e iOS no admiten Web MIDI.</li>
-            <li>La página remota muestra los pads en el mismo orden visual que esta ventana: 56–63 arriba y 0–7 abajo.</li>
+            <li>La página remota muestra los pads en el mismo orden visual que esta ventana: 56–63 arriba y 0–7 abajo. Incluye una tarjeta de transporte con barra y botones −5 s / +5 s para mover la pista activa.</li>
             <li>Los LEDs del APC remoto se sincronizan por la red con el estado real, con un pequeño retardo.</li>
             <li>No hay contraseña: usa el control remoto solo en una red cerrada o de confianza y permite el acceso a Electron en el firewall de Windows (redes privadas).</li>
           </ul>
@@ -342,8 +370,10 @@
         <section class="help-section">
           <h3>Atajos</h3>
           <ul>
-            <li><code>Esc</code> cancela la asignación de un fader o el movimiento de una pista.</li>
+            <li><code>Esc</code> cancela la asignación de un fader, el movimiento de una pista o la preselección con pads.</li>
             <li>Con un fader enfocado: flechas, <code>Page Up/Page Down</code>, <code>Home</code> y <code>End</code> ajustan su valor.</li>
+            <li>Con la barra de progreso enfocada: <code>←</code>/<code>→</code> mueven 5 s, <code>Page Up/Page Down</code> 15 s y <code>Home</code>/<code>End</code> van al principio o al final.</li>
+            <li><code>Alt+←</code> y <code>Alt+→</code> retroceden o avanzan 5 s la pista activa desde cualquier punto de la ventana.</li>
           </ul>
         </section>
       </div>

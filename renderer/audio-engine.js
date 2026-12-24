@@ -1,4 +1,5 @@
 import { clamp01 } from './utils.js';
+import { clampSeekStart, safeDuration } from './seek.js';
 
 export class AudioEngine {
   constructor({ padCount = 64, fftSize = 4096 } = {}) {
@@ -77,11 +78,13 @@ export class AudioEngine {
     return await this.ctx.decodeAudioData(arrayBuffer);
   }
 
-  play(index, buffer) {
+  play(index, buffer, offset = 0) {
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(this.trackGains[index]);
-    source.start();
+    const duration = safeDuration(buffer?.duration);
+    const start = clampSeekStart(offset, duration);
+    source.start(0, start);
     return source;
   }
 

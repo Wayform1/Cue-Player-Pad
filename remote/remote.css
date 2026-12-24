@@ -379,6 +379,99 @@ button.danger {
   color: var(--green);
 }
 
+.transport-card {
+  margin-bottom: 10px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.transport-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.transport-row button {
+  min-height: 36px;
+  padding: 6px 10px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.transport-row button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.transport-row button:disabled:active {
+  transform: none;
+}
+
+.transport-time {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+}
+
+.seek-range {
+  width: 100%;
+  height: 26px;
+  margin-top: 8px;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.seek-range.is-idle {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.seek-range::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  background: #242d3a;
+}
+
+.seek-range::-webkit-slider-thumb {
+  width: 22px;
+  height: 22px;
+  margin-top: -7px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  background: linear-gradient(155deg, #6fd6ff, var(--accent));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.seek-range:disabled::-webkit-slider-thumb {
+  background: #7b8798;
+  box-shadow: none;
+}
+
+.seek-range::-moz-range-track {
+  height: 8px;
+  border-radius: 4px;
+  background: #242d3a;
+}
+
+.seek-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  background: linear-gradient(155deg, #6fd6ff, var(--accent));
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
@@ -451,6 +544,23 @@ button.danger {
   color: #3a0000;
 }
 
+.pad.is-preselected:not(.is-playing) {
+  border-color: #ffe066;
+  background: linear-gradient(155deg, #ffe680, #e8b51f);
+  color: #161208;
+  box-shadow: 0 0 16px rgba(255, 209, 64, 0.4);
+  animation: preselect-blink 0.8s steps(1, end) infinite;
+}
+
+.pad.is-preselected:not(.is-playing) .pad-name {
+  color: #161208;
+}
+
+.pad.is-playing.is-preselected {
+  outline: 3px dashed #ffd84d;
+  outline-offset: -4px;
+}
+
 .pad.is-muted::after {
   content: "M";
   position: absolute;
@@ -468,6 +578,17 @@ button.danger {
 @keyframes pulse {
   from { filter: brightness(1); }
   to { filter: brightness(1.18); }
+}
+
+@keyframes preselect-blink {
+  0%,
+  49.99% {
+    filter: brightness(1.16);
+  }
+  50%,
+  100% {
+    filter: brightness(0.88);
+  }
 }
 
 .hint {
@@ -541,7 +662,8 @@ button.danger {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pad.is-playing {
+  .pad.is-playing,
+  .pad.is-preselected {
     animation: none;
   }
 }
