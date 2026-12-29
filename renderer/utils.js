@@ -26,6 +26,25 @@ export const STATUS_LABEL = {
   stopped: 'parado',
 };
 
+// LED del pad en el APC mini: la preselección manda sobre el estado de
+// reproducción para que el pad preparado parpadee en amarillo aunque suene.
+export function padLedFor(status, { loaded = false, preselected = false } = {}) {
+  if (preselected && loaded) return LED.preselected;
+  return LED[status] ?? LED.empty;
+}
+
+// Pista anterior/siguiente para la preselección. Si hay una pista
+// preseleccionada se avanza desde ella; si no, desde la última pista lanzada
+// (activa) y, si tampoco hay, desde el extremo de la lista.
+export function nextPreselectNote(loadedNotes, delta, { preselected = null, active = null } = {}) {
+  if (!Array.isArray(loadedNotes) || loadedNotes.length === 0) return null;
+  const step = delta < 0 ? -1 : 1;
+  const anchor = [preselected, active].find((note) => loadedNotes.includes(note));
+  if (anchor === undefined) return step > 0 ? loadedNotes[0] : loadedNotes[loadedNotes.length - 1];
+  const index = loadedNotes.indexOf(anchor);
+  return loadedNotes[(index + step + loadedNotes.length) % loadedNotes.length];
+}
+
 export function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }

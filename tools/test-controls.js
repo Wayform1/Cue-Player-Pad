@@ -63,6 +63,32 @@ async function main() {
   assert.notEqual(utils.LED.preselected, utils.LED.playing);
   assert.deepEqual(utils.CONTROL_LED, { off: 0, assigned: 1 });
 
+  // LED del pad: la preselección (amarillo parpadeante) manda sobre el estado
+  // de reproducción para que el pad preparado se vea siempre en el APC mini.
+  assert.equal(utils.padLedFor('playing', { loaded: true, preselected: false }), utils.LED.playing);
+  assert.equal(utils.padLedFor('playing', { loaded: true, preselected: true }), utils.LED.preselected);
+  assert.equal(utils.padLedFor('loaded', { loaded: true, preselected: true }), utils.LED.preselected);
+  assert.equal(utils.padLedFor('stopped', { loaded: true, preselected: true }), utils.LED.preselected);
+  assert.equal(utils.padLedFor('loaded', { loaded: true, preselected: false }), utils.LED.loaded);
+  assert.equal(utils.padLedFor('stopped', { loaded: true, preselected: false }), utils.LED.stopped);
+  assert.equal(utils.padLedFor('empty', { loaded: false, preselected: false }), utils.LED.empty);
+  assert.equal(utils.padLedFor('loaded', { loaded: false, preselected: true }), utils.LED.loaded);
+
+  // Recorrido de preselección: parte de la preseleccionada; si no hay, de la
+  // pista activa (la que suena); si tampoco, del extremo de la lista.
+  const loadedPads = [0, 2, 5, 7];
+  assert.equal(utils.nextPreselectNote([], 1), null);
+  assert.equal(utils.nextPreselectNote(loadedPads, 1), 0);
+  assert.equal(utils.nextPreselectNote(loadedPads, -1), 7);
+  assert.equal(utils.nextPreselectNote(loadedPads, 1, { preselected: 5 }), 7);
+  assert.equal(utils.nextPreselectNote(loadedPads, 1, { preselected: 7 }), 0);
+  assert.equal(utils.nextPreselectNote(loadedPads, -1, { preselected: 0 }), 7);
+  assert.equal(utils.nextPreselectNote(loadedPads, 1, { active: 2 }), 5);
+  assert.equal(utils.nextPreselectNote(loadedPads, -1, { active: 2 }), 0);
+  assert.equal(utils.nextPreselectNote(loadedPads, 1, { preselected: 2, active: 5 }), 5);
+  assert.equal(utils.nextPreselectNote(loadedPads, 1, { active: -1 }), 0);
+  assert.equal(utils.nextPreselectNote([4], 1, { active: 4 }), 4);
+
   // Un fader desactivado no responde al teclado ni a la rueda; al activarlo, sí.
   const { MasterFader } = await import('../renderer/master-fader.js');
   const previousResizeObserver = global.ResizeObserver;

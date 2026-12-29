@@ -29,6 +29,8 @@ import {
   ccShort,
   clamp01,
   fmt,
+  nextPreselectNote,
+  padLedFor,
 } from './utils.js';
 import {
   clampSeekPosition,
@@ -457,9 +459,10 @@ function renderPad(note) {
 function padLed(note) {
   const pad = pads[note];
   if (!pad) return LED.empty;
-  if (pad.status === 'playing') return LED.playing;
-  if (state.preselected === note && pad.buffer) return LED.preselected;
-  return LED[pad.status] ?? LED.empty;
+  return padLedFor(pad.status, {
+    loaded: Boolean(pad.buffer),
+    preselected: state.preselected === note,
+  });
 }
 
 function setPadStatus(note, status) {
@@ -613,15 +616,13 @@ function preselectRelative(delta) {
     return;
   }
 
-  let index = state.preselected === null ? -1 : loaded.indexOf(state.preselected);
-  if (index === -1) {
-    const next = delta >= 0 ? loaded[0] : loaded[loaded.length - 1];
-    preselectPad(next);
-    return;
-  }
-
-  const next = loaded[(index + delta + loaded.length) % loaded.length];
-  preselectPad(next);
+  // Sin preselección previa se parte de la pista que está sonando (la última
+  // lanzada), para preparar la siguiente mientras la actual sigue sonando.
+  const next = nextPreselectNote(loaded, delta, {
+    preselected: state.preselected,
+    active: activePadNote(),
+  });
+  if (next !== null) preselectPad(next);
 }
 
 function togglePreselectPick() {

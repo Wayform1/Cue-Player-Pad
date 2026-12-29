@@ -115,14 +115,14 @@ export const ACTIONS = Object.freeze([
     label: 'Preseleccionar la pista anterior',
     short: 'PRE ◀',
     group: 'preselection',
-    hint: 'Recorre hacia atrás las pistas cargadas y marca una en amarillo parpadeante.',
+    hint: 'Recorre hacia atrás las pistas cargadas (desde la preseleccionada o, si no hay, desde la que suena) y marca una en amarillo parpadeante.',
   },
   {
     id: 'preselect_next',
     label: 'Preseleccionar la pista siguiente',
     short: 'PRE ▶',
     group: 'preselection',
-    hint: 'Recorre hacia delante las pistas cargadas y marca una en amarillo parpadeante.',
+    hint: 'Recorre hacia delante las pistas cargadas (desde la preseleccionada o, si no hay, desde la que suena) y marca una en amarillo parpadeante.',
   },
   {
     id: 'preselect_pick',
