@@ -63,10 +63,12 @@ async function main() {
   assert.notEqual(utils.LED.preselected, utils.LED.playing);
   assert.deepEqual(utils.CONTROL_LED, { off: 0, assigned: 1 });
 
-  // LED del pad: la preselección (amarillo parpadeante) manda sobre el estado
-  // de reproducción para que el pad preparado se vea siempre en el APC mini.
+  // LED del pad: sonando (verde parpadeante) manda sobre la preselección, igual
+  // que al pulsar el pad directamente. La preselección (amarillo parpadeante)
+  // se ve mientras el pad no suena y vuelve al detenerse.
   assert.equal(utils.padLedFor('playing', { loaded: true, preselected: false }), utils.LED.playing);
-  assert.equal(utils.padLedFor('playing', { loaded: true, preselected: true }), utils.LED.preselected);
+  assert.equal(utils.padLedFor('playing', { loaded: true, preselected: true }), utils.LED.playing);
+  assert.equal(utils.padLedFor('stopped', { loaded: true, preselected: true }), utils.LED.preselected);
   assert.equal(utils.padLedFor('loaded', { loaded: true, preselected: true }), utils.LED.preselected);
   assert.equal(utils.padLedFor('stopped', { loaded: true, preselected: true }), utils.LED.preselected);
   assert.equal(utils.padLedFor('loaded', { loaded: true, preselected: false }), utils.LED.loaded);

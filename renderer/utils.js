@@ -26,9 +26,12 @@ export const STATUS_LABEL = {
   stopped: 'parado',
 };
 
-// LED del pad en el APC mini: la preselección manda sobre el estado de
-// reproducción para que el pad preparado parpadee en amarillo aunque suene.
+// LED del pad en el APC mini: mientras suena manda el verde parpadeante,
+// igual que al pulsar el pad directamente. La preselección (amarillo
+// parpadeante) se ve en cuanto la pista deja de sonar, y también mientras
+// suena otra pista distinta.
 export function padLedFor(status, { loaded = false, preselected = false } = {}) {
+  if (status === 'playing') return LED.playing;
   if (preselected && loaded) return LED.preselected;
   return LED[status] ?? LED.empty;
 }

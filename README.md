@@ -15,7 +15,7 @@ También incluye **control remoto por web**: un teléfono, una tablet u otro ord
 - 8×8 pads con estados vacío, cargando, cargado, sonando y detenido.
 - Clic en un pad vacío para elegir un archivo de audio.
 - Clic en un pad cargado para reproducir o detener la pista.
-- **Preselección de pista configurable**: marca una pista sin lanzarla (el pad y su LED parpadean en amarillo) y lánzala o detenla con otro botón. En el APC mini el pad preseleccionado parpadea en amarillo aunque otra pista esté sonando (o aunque suene la propia preseleccionada). Incluye acciones para anterior/siguiente, preseleccionar tocando un pad, lanzar y quitar la preselección.
+- **Preselección de pista configurable**: marca una pista sin lanzarla (el pad y su LED parpadean en amarillo) y lánzala o detenla con otro botón. En el APC mini el pad preseleccionado parpadea en amarillo aunque otra pista esté sonando; al lanzarlo pasa a verde parpadeante mientras suena (igual que al pulsar el pad directamente) y, al detenerse, vuelve a parpadear en amarillo mientras siga preseleccionado. Incluye acciones para anterior/siguiente, preseleccionar tocando un pad, lanzar y quitar la preselección.
 - **Búsqueda dentro de la pista (seek)**: barra de progreso interactiva, botones **−5 s** / **+5 s**, acciones configurables de 5 s y atajos `Alt+←` / `Alt+→`. Solo afecta a la pista activa y conserva volumen, mute, pad y LEDs.
 - Menú contextual por pad: cargar/reemplazar, reproducir/detener, preseleccionar, silenciar, renombrar, editar volumen, asignar/quitar fader, mover y vaciar.
 - Panel **Asignar funciones** para botones, faders de canal y fader master, oculto por defecto y abierto como cajón lateral.
@@ -122,11 +122,11 @@ El flujo `.github/workflows/build.yml` compila Windows y Linux y publica la Rele
 3. Crea y sube la etiqueta con el mismo número precedido de `v`, por ejemplo:
 
    ```powershell
-   git tag v2.5.2
-   git push origin v2.5.2
+   git tag v2.5.3
+   git push origin v2.5.3
    ```
 
-4. En **Actions** se ejecutan **Build distributables** para Windows y Linux y, al terminar, el trabajo **Publicar release** crea la Release `v2.5.2` y sube los instaladores, los `.blockmap` y los archivos `latest.yml` / `latest-linux.yml`.
+4. En **Actions** se ejecutan **Build distributables** para Windows y Linux y, al terminar, el trabajo **Publicar release** crea la Release `v2.5.3` y sube los instaladores, los `.blockmap` y los archivos `latest.yml` / `latest-linux.yml`.
 5. Comprueba en **Releases** que la versión está publicada (no en borrador) y que incluye `latest.yml` y `latest-linux.yml`. Las versiones ya instaladas la detectarán en la siguiente comprobación.
 
 También puedes lanzar **Build distributables** a mano desde **Actions → Run workflow**: en ese caso solo se generan los artefactos de la ejecución, sin publicar ninguna Release. El flujo usa el token interno de GitHub Actions, así que no hace falta configurar ningún secreto.
@@ -143,8 +143,8 @@ La aplicación se puede empaquetar para abrirla con doble clic y copiarla a otro
 
 Se generan dos archivos:
 
-- **`CUE-Player-Pad-Setup-2.5.2.exe`** — instalador normal, con accesos directos en el escritorio y el menú Inicio, y actualizaciones automáticas.
-- **`CUE-Player-Pad-2.5.2-portable.exe`** — un único archivo que no necesita instalación. Cópialo a otro ordenador Windows y ábrelo con doble clic. No se actualiza solo.
+- **`CUE-Player-Pad-Setup-2.5.3.exe`** — instalador normal, con accesos directos en el escritorio y el menú Inicio, y actualizaciones automáticas.
+- **`CUE-Player-Pad-2.5.3-portable.exe`** — un único archivo que no necesita instalación. Cópialo a otro ordenador Windows y ábrelo con doble clic. No se actualiza solo.
 
 El ejecutable portable guarda la copia de recuperación de la sesión en `%APPDATA%\CUE PLAYER PAD\pads.json`, así que no es portable al 100 %: los archivos de audio y la configuración no viajan dentro del `.exe`. Para llevar una sesión completa a otro equipo, usa **Guardar proyecto…** y el archivo `.cuepad`.
 
@@ -154,12 +154,12 @@ El AppImage es un único archivo ejecutable que ya incluye Electron y todas las 
 
 Para usarlo:
 
-1. Copia `CUE-Player-Pad-2.5.2-x86_64.AppImage` al equipo Linux.
+1. Copia `CUE-Player-Pad-2.5.3-x86_64.AppImage` al equipo Linux.
 2. Dale permiso de ejecución y ábrelo:
 
 ```bash
-chmod +x CUE-Player-Pad-2.5.2-x86_64.AppImage
-./CUE-Player-Pad-2.5.2-x86_64.AppImage
+chmod +x CUE-Player-Pad-2.5.3-x86_64.AppImage
+./CUE-Player-Pad-2.5.3-x86_64.AppImage
 ```
 
 También puedes hacer doble clic si el explorador de archivos permite ejecutarlo.
@@ -173,7 +173,7 @@ sudo apt install libfuse2
 En Ubuntu 24.04 el paquete se llama `libfuse2t64`. Si no quieres instalar FUSE, ejecuta el AppImage extrayéndolo en una carpeta temporal:
 
 ```bash
-./CUE-Player-Pad-2.5.2-x86_64.AppImage --appimage-extract-and-run
+./CUE-Player-Pad-2.5.3-x86_64.AppImage --appimage-extract-and-run
 ```
 
 Para audio y MIDI no hace falta configuración adicional en la mayoría de equipos: funciona con PipeWire o PulseAudio y con ALSA para el APC mini. Si el controlador no aparece, comprueba que tu usuario tenga acceso al audio y vuelve a iniciar sesión:
@@ -191,7 +191,7 @@ npm ci
 npm run dist:appimage
 ```
 
-El resultado queda en `dist/CUE-Player-Pad-2.5.2-x86_64.AppImage`.
+El resultado queda en `dist/CUE-Player-Pad-2.5.3-x86_64.AppImage`.
 
 `npm run dist:linux` sigue disponible y genera el mismo AppImage junto con el resto de objetivos de Linux configurados. En Windows y macOS no se puede generar directamente porque el AppImage necesita enlaces simbólicos; usa Docker o GitHub Actions.
 
@@ -225,7 +225,7 @@ El proyecto incluye `.github/workflows/build.yml`. Si subes el proyecto a GitHub
 3. Pulsa **Run workflow**.
 4. Al terminar, descarga los artefactos de Windows y Linux desde la misma ejecución.
 
-El flujo también se ejecuta al publicar una etiqueta de versión, por ejemplo `v2.5.2`, y en ese caso además crea la GitHub Release con los instaladores y los metadatos `latest*.yml` que usan las actualizaciones automáticas. Consulta **Publicar una versión nueva** más arriba.
+El flujo también se ejecuta al publicar una etiqueta de versión, por ejemplo `v2.5.3`, y en ese caso además crea la GitHub Release con los instaladores y los metadatos `latest*.yml` que usan las actualizaciones automáticas. Consulta **Publicar una versión nueva** más arriba.
 
 ### Aviso de SmartScreen
 
@@ -319,7 +319,7 @@ La distribución sigue al APC mini MK1:
 1. En **Asignar funciones**, asigna por ejemplo un botón a **Preseleccionar tocando un pad** y otro a **Lanzar la pista preseleccionada**. Puedes añadir **Preseleccionar la pista anterior/siguiente** y **Quitar la preselección**.
 2. Pulsa el botón de elegir: su LED parpadea en amarillo y la barra de estado pide tocar un pad.
 3. Toca un pad con pista: queda **preseleccionado** con el LED amarillo parpadeante, sin empezar a sonar.
-4. Pulsa el botón de lanzar: la pista empieza a sonar y su pad mantiene el parpadeo amarillo en el APC mientras siga preseleccionado; en la ventana se ve sonando con un contorno amarillo discontinuo. Si vuelves a pulsarlo se detiene y sigue preseleccionado. Para que el LED del APC vuelva a mostrarse verde (sonando) o rojo (detenido), quita la preselección o pasa a otra pista.
+4. Pulsa el botón de lanzar: la pista empieza a sonar y su pad pasa a verde parpadeante en el APC, igual que al pulsar el pad directamente; en la ventana se ve sonando con un contorno amarillo discontinuo. Si vuelves a pulsarlo se detiene y, como sigue preseleccionado, vuelve a parpadear en amarillo. Si quitas la preselección o pasas a otra pista, el LED recupera su estado normal (verde si suena, rojo si está detenido).
 5. `Esc` o el botón de quitar cancelan la preselección.
 
 Las acciones **Preseleccionar la pista anterior/siguiente** parten de la pista preseleccionada. Si no hay ninguna, parten de la pista que está sonando (la última lanzada), de modo que puedes preparar la siguiente mientras suena la actual; si no suena nada, empiezan por la primera o la última pista cargada.
@@ -347,7 +347,7 @@ Estados de LED usados en los pads:
 | Detenido | 3 (rojo) |
 | Preseleccionado | 6 (amarillo parpadeante) |
 
-La preselección tiene prioridad en el LED del APC mini: un pad preseleccionado usa siempre la velocidad 6 (amarillo parpadeante), aunque otra pista esté sonando o aunque suene la propia pista preseleccionada. En la interfaz, una pista preseleccionada que está sonando se ve en verde con un contorno amarillo discontinuo. Al quitar la preselección o preseleccionar otra pista, el LED del APC recupera el verde parpadeante si suena o el rojo si está detenida.
+La prioridad del LED del APC mini es: **sonando** (verde parpadeante, 2) por encima de **preseleccionado** (amarillo parpadeante, 6). Un pad preseleccionado parpadea en amarillo mientras no suena, aunque otra pista esté sonando; al lanzarlo pasa a verde parpadeante como si se pulsara el pad directamente, y al detenerse vuelve al amarillo parpadeante mientras siga preseleccionado. En la interfaz, una pista preseleccionada que está sonando se ve en verde con un contorno amarillo discontinuo. Al quitar la preselección o preseleccionar otra pista, el LED del APC recupera el verde parpadeante si suena o el rojo si está detenida.
 
 Los botones de pista y escena encienden un LED fijo cuando tienen una función asignada; los que están en **Sin asignar** permanecen apagados. El botón **Preseleccionar tocando un pad** usa el amarillo parpadeante (6) mientras está armado. El LED no distingue la función concreta, solo indica que el botón está configurado o armado.
 
@@ -678,7 +678,7 @@ Es normal: el **APC mini no tiene LED en el botón Shift**, así que ningún pro
 ### La preselección no parpadea en el APC mini
 
 - Comprueba que la pista está cargada y que el pad o su LED se muestran en amarillo parpadeante en la ventana principal.
-- En el APC mini, la preselección usa el LED amarillo parpadeante (velocidad 6) con prioridad sobre la reproducción: el pad preseleccionado sigue parpadeando en amarillo aunque otra pista esté sonando o aunque la propia pista preseleccionada suene. Si preseleccionas otra pista o quitas la preselección, el pad anterior recupera su LED normal.
+- En el APC mini, la preselección usa el LED amarillo parpadeante (velocidad 6) mientras la pista no suena, aunque otra pista esté sonando. Al lanzarla pasa a verde parpadeante (velocidad 2), igual que al pulsar el pad directamente; al detenerla vuelve a parpadear en amarillo mientras siga preseleccionada. Si preseleccionas otra pista o quitas la preselección, el pad anterior recupera su LED normal.
 - Los botones **Preseleccionar la pista anterior/siguiente** parten de la pista preseleccionada; si no hay ninguna, parten de la pista que está sonando (la última lanzada) o, si no suena nada, de la primera o la última pista cargada.
 - Si el botón de elegir preselección está armado, su LED también parpadea en amarillo.
 - El Mk2 puede interpretar la velocidad 6 con otro color; esta app usa el mapa de LEDs del MK1.

@@ -136,7 +136,7 @@ export const ACTIONS = Object.freeze([
     label: 'Lanzar la pista preseleccionada',
     short: 'GO PRE',
     group: 'preselection',
-    hint: 'Reproduce o detiene la pista que parpadea en amarillo.',
+    hint: 'Reproduce o detiene la pista preseleccionada. Mientras suena parpadea en verde; al detenerse vuelve a parpadear en amarillo.',
   },
   {
     id: 'preselect_clear',
